@@ -106,21 +106,22 @@ class ManifestTests(unittest.TestCase):
                 (raw_dir / "rti/rti_act_2005.pdf").resolve(),
             )
 
-    def test_valid_object_wrapper_with_live_html_guidance(self) -> None:
+    def test_valid_object_wrapper_with_guidance_pdf(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             raw_dir = Path(tmp)
+            self._touch(raw_dir, "rti/rti_rules_2012.pdf")
             manifest_path = self._write_manifest(
                 raw_dir,
                 {
                     "sources": [
                         _make_entry(
-                            document_id="rti_faq_guidance",
+                            document_id="rti_rules_2012",
                             document_type="guidance",
                             act_year=None,
                             document_date=None,
-                            source_format="html",
-                            local_path=None,
-                            source_url="https://rtionline.gov.in/faq.php",
+                            source_format="pdf",
+                            local_path="rti/rti_rules_2012.pdf",
+                            source_url="https://www.indiacode.nic.in",
                         )
                     ]
                 },
@@ -130,8 +131,6 @@ class ManifestTests(unittest.TestCase):
                 manifest_path, verify_files=True, raw_dir=raw_dir
             )
             self.assertEqual(len(entries), 1)
-            self.assertIsNone(entries[0].local_path)
-            self.assertIsNone(entries[0].resolve_local_path(raw_dir=raw_dir))
             doc = entries[0].to_legal_document()
             self.assertIsNone(doc.act_year)
             self.assertIsNone(doc.document_date)
@@ -154,6 +153,7 @@ class ManifestTests(unittest.TestCase):
             ("category", "tax", "category"),
             ("document_type", "circular", "document_type"),
             ("source_format", "docx", "source_format"),
+            ("source_format", "html", "source_format"),
             ("source_url", "ftp://example.com/file.pdf", "source_url"),
             ("download_date", "not-a-date", "download_date"),
             ("document_date", "2026-99-99", "document_date"),

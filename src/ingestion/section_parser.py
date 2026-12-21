@@ -1,4 +1,4 @@
-"""Statutory Act and guidance parser producing validated `LegalSection` records."""
+"""Statutory Act parser producing validated `LegalSection` records."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import re
 from typing import Optional
 
 from src.ingestion.pdf_extractor import PageText
-from src.ingestion.web_extractor import WebSectionBlock
 from src.models.legal_section import LegalSection
 
 _ENACTING_FORMULA_RE = re.compile(r"BE\s+it\s+enacted\s+by\s+Parliament", re.IGNORECASE)
@@ -486,31 +485,4 @@ def parse_act_pages(
 
     _flush_statutory()
     _flush_schedule()
-    return _validate_sections(sections, document_id)
-
-
-def parse_guidance_blocks(
-    blocks: list[WebSectionBlock],
-    *,
-    document_id: str,
-    language: str,
-) -> list[LegalSection]:
-    """Convert extracted guidance HTML blocks into validated `LegalSection` objects."""
-    sections: list[LegalSection] = []
-    for idx, block in enumerate(blocks, start=1):
-        content = block.text.strip()
-        if not content:
-            continue
-        section_number = f"Guidance {idx}"
-        sections.append(
-            LegalSection(
-                section_id=make_section_id(document_id, section_number),
-                document_id=document_id,
-                section_number=section_number,
-                section_title=block.heading,
-                content=content,
-                page_number=None,
-                language=language,
-            )
-        )
     return _validate_sections(sections, document_id)

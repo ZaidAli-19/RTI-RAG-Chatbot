@@ -1,27 +1,21 @@
-"""Unit tests for Story 2.2 PDF, HTML, section parsing, and in-memory extraction."""
+"""Unit tests for Story 2.2 PDF extraction, section parsing, and in-memory orchestration."""
 
 from __future__ import annotations
 
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
 
-import src.ingestion as ingestion_pkg
 from src.ingestion import (
     PageText,
     SourceEntry,
-    WebSectionBlock,
     clean_page_text,
     extract_all_sources,
-    extract_html_blocks,
     extract_pdf_pages,
     extract_source,
-    extract_webpage_blocks,
     load_sources_manifest,
     make_section_id,
     parse_act_pages,
-    parse_guidance_blocks,
     strip_amendment_markers,
 )
 from src.models.legal_document import LegalDocument
@@ -88,80 +82,6 @@ class PdfExtractorTests(unittest.TestCase):
 
         with self.assertRaises(FileNotFoundError):
             extract_pdf_pages(Path("does_not_exist_12345.pdf"))
-
-
-class WebExtractorTests(unittest.TestCase):
-    """Verify HTML boilerplate removal, heading blocks, lists, tables, and HTTP fetch."""
-
-    def test_extract_html_blocks_strips_boilerplate_and_preserves_structure(self) -> None:
-        html = """
-        <html>
-          <head><title>RTI FAQ</title><script>alert(1)</script><style>body{}</style></head>
-          <body>
-            <header><nav><a href="/">Home</a></nav></header>
-            <main>
-              <h1>How to File an RTI</h1>
-              <p>Submit an application with a fee of Rs. 10.</p>
-              <ul>
-                <li>State your question clearly.</li>
-                <li>Provide contact details.</li>
-              </ul>
-              <h2>Timelines</h2>
-              <table>
-                <tr><th>Request Type</th><th>Limit</th></tr>
-                <tr><td>Normal</td><td>30 days</td></tr>
-                <tr><td>Life or Liberty</td><td>48 hours</td></tr>
-              </table>
-            </main>
-            <aside>Sidebar ads</aside>
-            <footer>Copyright 2026</footer>
-          </body>
-        </html>
-        """
-        blocks = extract_html_blocks(html)
-        self.assertEqual(len(blocks), 2)
-        self.assertEqual(blocks[0].heading, "How to File an RTI")
-        self.assertEqual(blocks[0].level, 1)
-        self.assertIn("Rs. 10", blocks[0].text)
-        self.assertIn("- State your question clearly.", blocks[0].text)
-        self.assertEqual(blocks[1].heading, "Timelines")
-        self.assertIn("Normal | 30 days", blocks[1].text)
-        self.assertIn("Life or Liberty | 48 hours", blocks[1].text)
-
-        all_text = " ".join(b.text for b in blocks)
-        for noise in ("alert(1)", "Home", "Sidebar ads", "Copyright 2026"):
-            self.assertNotIn(noise, all_text)
-
-    def test_extract_webpage_blocks_local_file_and_mock_http(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            html_path = Path(tmp) / "faq.html"
-            html_path.write_text("<h2>Fee</h2><p>Pay Rs. 10 online.</p>", encoding="utf-8")
-            blocks = extract_webpage_blocks(local_path=html_path)
-            self.assertEqual(len(blocks), 1)
-            self.assertEqual(blocks[0].heading, "Fee")
-
-        mock_response = MagicMock()
-        mock_response.text = "<h2>Appeal</h2><p>File within 30 days.</p>"
-        mock_response.raise_for_status.return_value = None
-        mock_session = MagicMock()
-        mock_session.get.return_value = mock_response
-
-        blocks = extract_webpage_blocks(
-            source_url="https://example.gov.in/rti-faq",
-            session=mock_session,
-        )
-        self.assertEqual(len(blocks), 1)
-        self.assertEqual(blocks[0].heading, "Appeal")
-        mock_session.get.assert_called_once()
-        _, kwargs = mock_session.get.call_args
-        self.assertIn("User-Agent", kwargs["headers"])
-        self.assertGreater(kwargs["timeout"], 0)
-
-    def test_extract_html_blocks_rejects_empty_html(self) -> None:
-        with self.assertRaises(ValueError):
-            extract_html_blocks("   ")
-        with self.assertRaises(ValueError):
-            extract_html_blocks("<nav>Only nav</nav><script>x()</script>")
 
 
 class SectionParserTests(unittest.TestCase):
@@ -242,18 +162,6 @@ class SectionParserTests(unittest.TestCase):
         self.assertNotIn("1***", cleaned)
         self.assertNotIn("3[", cleaned)
 
-    def test_parse_guidance_blocks_builds_valid_sections(self) -> None:
-        blocks = [
-            WebSectionBlock(heading="Filing", text="Use the online RTI portal.", level=2),
-            WebSectionBlock(heading="Fees", text="Standard fee is Rs. 10.", level=2),
-        ]
-        sections = parse_guidance_blocks(blocks, document_id="rti_faq", language="en")
-        self.assertEqual(len(sections), 2)
-        self.assertEqual(sections[0].section_id, "rti_faq__guidance_1")
-        self.assertEqual(sections[0].section_number, "Guidance 1")
-        self.assertEqual(sections[0].section_title, "Filing")
-        self.assertIsNone(sections[0].page_number)
-
     def test_make_section_id_slugs(self) -> None:
         self.assertEqual(make_section_id("rti_act_2005", "Section 6"), "rti_act_2005__sec_6")
         self.assertEqual(make_section_id("rti_act_2005", "Section 19A"), "rti_act_2005__sec_19a")
@@ -263,7 +171,7 @@ class SectionParserTests(unittest.TestCase):
 class ExtractorOrchestratorTests(unittest.TestCase):
     """Verify in-memory orchestration with zero disk writes to `data/processed/`."""
 
-    def test_extract_source_pdf_and_html_in_memory(self) -> None:
+    def test_extract_source_act_and_guidance_pdfs_in_memory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             raw_dir = Path(tmp)
             pdf_file = raw_dir / "rti" / "act.pdf"
@@ -296,25 +204,35 @@ class ExtractorOrchestratorTests(unittest.TestCase):
             self.assertEqual(extracted.section_count, 2)
             self.assertTrue(all(isinstance(s, LegalSection) for s in extracted.sections))
 
-            html_file = raw_dir / "consumer" / "guide.html"
-            html_file.parent.mkdir(parents=True, exist_ok=True)
-            html_file.write_text("<h1>Consumer Help</h1><p>Call 1915.</p>", encoding="utf-8")
-            html_entry = SourceEntry(
-                document_id="consumer_guide",
-                category="consumer",
-                title="Consumer Guide",
+            rules_file = raw_dir / "rti" / "rules.pdf"
+            rules_file.write_bytes(b"%PDF-1.4 stub")
+            rules_entry = SourceEntry(
+                document_id="rti_rules_2012",
+                category="rti",
+                title="RTI Rules, 2012",
                 document_type="guidance",
-                source_url="https://consumerhelpline.gov.in",
-                source_name="Dept of Consumer Affairs",
+                act_year=2012,
+                source_url="https://www.indiacode.nic.in",
+                source_name="DoPT",
                 download_date="2026-12-21",
                 language="en",
-                source_format="html",
-                local_path="consumer/guide.html",
+                source_format="pdf",
+                local_path="rti/rules.pdf",
             )
-            extracted_html = extract_source(html_entry, raw_dir=raw_dir)
-            self.assertEqual(extracted_html.page_count, 0)
-            self.assertEqual(extracted_html.section_count, 1)
-            self.assertEqual(extracted_html.sections[0].section_title, "Consumer Help")
+            rules_reader = _FakePdfReader(
+                [
+                    "1\nApplication fee is Rs. 10.\nIndiaCode",
+                    "2\nBPL applicants are exempt.\nIndiaCode",
+                ]
+            )
+            extracted_rules = extract_source(
+                rules_entry, raw_dir=raw_dir, pdf_reader=rules_reader
+            )
+            self.assertEqual(extracted_rules.page_count, 2)
+            self.assertEqual(extracted_rules.section_count, 2)
+            self.assertEqual(extracted_rules.sections[0].section_number, "Guidance 1")
+            self.assertEqual(extracted_rules.sections[0].page_number, 1)
+            self.assertEqual(extracted_rules.sections[1].page_number, 2)
 
     def test_extract_all_sources_unknown_document_id_raises(self) -> None:
         entry = SourceEntry(
@@ -326,8 +244,8 @@ class ExtractorOrchestratorTests(unittest.TestCase):
             source_name="Gov",
             download_date="2026-12-21",
             language="en",
-            source_format="html",
-            local_path=None,
+            source_format="pdf",
+            local_path="rti/only_one.pdf",
         )
         with self.assertRaises(ValueError) as ctx:
             extract_all_sources([entry], document_id="missing_id")

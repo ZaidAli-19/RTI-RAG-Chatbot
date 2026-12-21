@@ -32,7 +32,7 @@ As a developer, I want a single-command, idempotent ingestion runner that extrac
 
 ## Prerequisites
 - Story 1.4 completed (`src/database/mongodb_client.py` connects to MongoDB Atlas via `.env`).
-- Story 2.1 completed (raw PDFs/HTML in `data/raw/` and `data/raw/sources_manifest.json`).
+- Story 2.1 completed (raw PDFs in `data/raw/` and `data/raw/sources_manifest.json`).
 - Story 2.2 completed (in-memory extractors and section parser in `src/ingestion/`).
 
 ---

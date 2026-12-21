@@ -13,7 +13,7 @@
   - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified.
     - `rti_act_2005` → `data/raw/rti/RTI Act 2005.pdf` (`document_date`: `2025-11-18`)
     - `consumer_protection_act_2019` → `data/raw/consumer/Consumer Protection Act 2019.pdf` (`document_date`: `2026-09-01`)
-  - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `web_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; 23/23 ingestion tests passing).
+  - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; `web_extractor.py` removed per PDF-only decision).
     - `rti_act_2005`: 25 pages → **33 `LegalSection`s** (`Section 1`–`Section 31` + `First Schedule` + `Second Schedule`).
     - `consumer_protection_act_2019`: 42 pages → **107 `LegalSection`s** (`Section 1`–`Section 107`, including all 8 wrapped multi-line titles).
   - Remaining story spec:
@@ -25,7 +25,7 @@
 ## 2. Agreed Architectural & Product Decisions
 
 ### A. Direct-to-Atlas Ingestion (Epic 2)
-- **Raw sources & manifest stay on disk:** Raw PDFs/HTML go in `data/raw/{rti,consumer}/`, cataloged by `data/raw/sources_manifest.json` (records `document_id`, `category`, `title`, `document_type`, `act_year`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `language`, `source_format`, `local_path`).
+- **Raw sources & manifest stay on disk (PDF-only):** Raw official PDFs go in `data/raw/{rti,consumer}/`, cataloged by `data/raw/sources_manifest.json` (`source_format: "pdf"`, `local_path` required; records `document_id`, `category`, `title`, `document_type`, `act_year`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `language`, `source_format`, `local_path`). Webpage/HTML extraction (`web_extractor.py`) was removed since all authoritative Acts and Rules (e.g., RTI Rules 2012, Consumer Commissions Rules 2020, 2021 Jurisdiction Rules) are official PDFs.
 - **No `data/processed/*.json` on disk:** Story 2.2 extracts and parses text into `LegalDocument` and `LegalSection` objects **in memory**, and Story 2.3's CLI (`python -m src.ingestion.ingest`, with `--dry-run` option) upserts them directly into MongoDB Atlas (`legal_documents`, `legal_sections`).
 - `notebooks/01_document_exploration.ipynb` queries MongoDB Atlas directly to audit extracted sections, page counts, and statutory numbers.
 - Note: `docs/architecture.md` and `README.md` still mention `data/processed/` from initial planning; update those docs when Epic 2/7 docs are synced if needed.

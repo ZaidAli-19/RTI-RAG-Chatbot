@@ -11,9 +11,7 @@ from src.ingestion.pdf_extractor import extract_pdf_pages
 from src.ingestion.section_parser import (
     make_section_id,
     parse_act_pages,
-    parse_guidance_blocks,
 )
-from src.ingestion.web_extractor import extract_webpage_blocks
 from src.models.legal_document import LegalDocument
 from src.models.legal_section import LegalSection
 
@@ -39,73 +37,59 @@ def extract_source(
     *,
     raw_dir: Path | None = None,
     pdf_reader: Any = None,
-    http_session: Any = None,
 ) -> ExtractedDocument:
-    """Extract a single `SourceEntry` into memory with zero disk writes.
+    """Extract a single PDF `SourceEntry` into memory with zero disk writes.
 
-    Routes `"pdf"` entries through `pdf_extractor` and `"html"` entries through
-    `web_extractor`, then parses structured `LegalSection` objects linked to the
-    entry's `LegalDocument`.
+    Routes `"act"` PDFs through `parse_act_pages` and `"guidance"` PDFs into
+    page-based `Guidance N` `LegalSection` records linked to `LegalDocument`.
     """
     document = entry.to_legal_document()
     resolved_path = entry.resolve_local_path(raw_dir=raw_dir)
 
-    if entry.source_format == "pdf":
-        if resolved_path is None:
-            raise ValueError(
-                f"PDF source '{entry.document_id}' is missing a local_path."
-            )
-        pages = extract_pdf_pages(resolved_path, reader=pdf_reader)
-        page_count = len(pages)
-
-        if entry.document_type == "act":
-            sections = parse_act_pages(
-                pages,
-                document_id=document.document_id,
-                language=document.language,
-            )
-        else:
-            # Guidance PDFs: emit one section per non-empty page with 1-based page numbers.
-            sections = []
-            guidance_idx = 0
-            for page in pages:
-                content = page.text.strip()
-                if not content:
-                    continue
-                guidance_idx += 1
-                section_number = f"Guidance {guidance_idx}"
-                sections.append(
-                    LegalSection(
-                        section_id=make_section_id(document.document_id, section_number),
-                        document_id=document.document_id,
-                        section_number=section_number,
-                        section_title=f"Page {page.page_number}",
-                        content=content,
-                        page_number=page.page_number,
-                        language=document.language,
-                    )
-                )
-            if not sections:
-                raise ValueError(
-                    f"No guidance text extracted from PDF '{entry.document_id}'."
-                )
-
-    elif entry.source_format == "html":
-        blocks = extract_webpage_blocks(
-            local_path=resolved_path,
-            source_url=None if resolved_path is not None else entry.source_url,
-            session=http_session,
+    if entry.source_format != "pdf":
+        raise ValueError(
+            f"Unsupported source_format '{entry.source_format}' for '{entry.document_id}'. "
+            "Only 'pdf' sources are supported."
         )
-        page_count = 0
-        sections = parse_guidance_blocks(
-            blocks,
+    if resolved_path is None:
+        raise ValueError(
+            f"PDF source '{entry.document_id}' is missing a local_path."
+        )
+
+    pages = extract_pdf_pages(resolved_path, reader=pdf_reader)
+    page_count = len(pages)
+
+    if entry.document_type == "act":
+        sections = parse_act_pages(
+            pages,
             document_id=document.document_id,
             language=document.language,
         )
     else:
-        raise ValueError(
-            f"Unsupported source_format '{entry.source_format}' for '{entry.document_id}'."
-        )
+        # Guidance/rules PDFs: emit one section per non-empty page with 1-based page numbers.
+        sections = []
+        guidance_idx = 0
+        for page in pages:
+            content = page.text.strip()
+            if not content:
+                continue
+            guidance_idx += 1
+            section_number = f"Guidance {guidance_idx}"
+            sections.append(
+                LegalSection(
+                    section_id=make_section_id(document.document_id, section_number),
+                    document_id=document.document_id,
+                    section_number=section_number,
+                    section_title=f"Page {page.page_number}",
+                    content=content,
+                    page_number=page.page_number,
+                    language=document.language,
+                )
+            )
+        if not sections:
+            raise ValueError(
+                f"No guidance text extracted from PDF '{entry.document_id}'."
+            )
 
     return ExtractedDocument(
         document=document,

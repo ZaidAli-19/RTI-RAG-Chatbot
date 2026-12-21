@@ -1,7 +1,7 @@
 # Story 2.1: Source Acquisition & Provenance Metadata
 
 **Epic:** Epic 2 — Document Collection & Ingestion Pipeline  
-**Status:** Planned (Pending Review)
+**Status:** Completed
 
 ---
 
@@ -12,11 +12,11 @@ As a researcher, I want official Right to Information (RTI) and Consumer Protect
 
 ## Scope & Boundaries
 - **In Scope:**
-  - Acquiring official RTI Act and Consumer Protection Act PDFs from `indiacode.nic.in` and approved public government guidance pages into `data/raw/rti/` and `data/raw/consumer/`.
+  - Acquiring official RTI Act and Consumer Protection Act PDFs (and optional official Rules PDFs) from `indiacode.nic.in` or issuing ministry portals into `data/raw/rti/` and `data/raw/consumer/`.
   - Defining and populating `data/raw/sources_manifest.json` capturing complete provenance metadata mapped directly to `LegalDocument`.
   - Building a manifest loader and validator (`src/ingestion/manifest.py`) that validates provenance fields, enforces unique `document_id`s, verifies raw files on disk, and constructs `LegalDocument` objects cleanly.
   - Unit tests verifying manifest schema validation and error reporting without network calls.
-- **Out of Scope:** PDF/HTML text extraction and section parsing (Story 2.2), writing processed JSON files to `data/processed/` (skipped in favor of Direct-to-Atlas storage), chunking or embeddings (Epic 3), MongoDB writes (Story 2.3), or automated scraping that bypasses access controls, logins, or anti-bot gates.
+- **Out of Scope:** PDF text extraction and section parsing (Story 2.2), HTML/webpage scraping (dropped — corpus uses authoritative official PDFs only), writing processed JSON files to `data/processed/` (skipped in favor of Direct-to-Atlas storage), chunking or embeddings (Epic 3), or MongoDB writes (Story 2.3).
 
 ---
 
@@ -24,7 +24,7 @@ As a researcher, I want official Right to Information (RTI) and Consumer Protect
 
 | File | Type | Purpose / Why It Exists |
 | :--- | :--- | :--- |
-| `data/raw/rti/*` & `data/raw/consumer/*` *(User-downloaded)* | Raw PDFs / HTML | Authoritative source texts (RTI Act 2005, Consumer Protection Act 2019, and permitted guidance). Kept on disk as raw source artifacts rather than storing binary blobs in MongoDB. |
+| `data/raw/rti/*` & `data/raw/consumer/*` *(User-downloaded)* | Raw PDFs | Authoritative source texts (RTI Act 2005, Consumer Protection Act 2019, and optional official Rules PDFs). Kept on disk as raw source artifacts rather than storing binary blobs in MongoDB. |
 | `data/raw/sources_manifest.json` | Provenance JSON | Master catalog linking each raw file/URL to its `source_url`, `source_name`, `download_date`, `document_date`, `act_year`, `reuse_permission`, and `language` (information that PDFs themselves do not reliably contain). |
 | `src/ingestion/manifest.py` | Python module | Reads and validates `sources_manifest.json`, prevents duplicate `document_id`s or unsafe paths, verifies local raw files exist, and converts each entry into a validated `LegalDocument`. |
 | `src/ingestion/__init__.py` | Package init | Exports public ingestion interfaces cleanly for downstream modules and tests. |
@@ -64,14 +64,14 @@ Create `data/raw/sources_manifest.json` containing a JSON array (or `{"sources":
 - `document_date` (`str | null`): ISO-8601 enactment/publication/amendment date if stated in the document.
 - `reuse_permission` (`str | null`): Recorded license / public reuse note (e.g., `"Public statutory text — Government of India"`).
 - `language` (`str`): Language code (e.g., `"en"`).
-- `source_format` (`str`): `"pdf"` or `"html"`.
-- `local_path` (`str | null`): Relative path under `data/raw/` (e.g., `"rti/rti_act_2005.pdf"`). Required for `"pdf"` entries and for locally saved `"html"` snapshots; optional only for live-fetched `"html"` guidance URLs.
+- `source_format` (`str`): `"pdf"` *(PDF-only corpus decision — HTML/webpage extraction removed)*.
+- `local_path` (`str`): Required relative path under `data/raw/` (e.g., `"rti/RTI Act 2005.pdf"`).
 
 ### T2.1.3 — Implement Manifest Loader & Validator (`src/ingestion/manifest.py`)
 - Define a `SourceEntry` dataclass holding all manifest fields above, plus helper `to_legal_document() -> LegalDocument` so provenance validation leverages `src/models/legal_document.py`.
 - Implement `load_sources_manifest(manifest_path: Path | None = None, *, verify_files: bool = True) -> list[SourceEntry]`:
   - Defaults `manifest_path` to `DATA_RAW_DIR / "sources_manifest.json"` from `src/config.py`.
-  - Validates JSON structure, unique `document_id`s, `category in {"rti", "consumer"}`, `document_type in {"act", "guidance"}`, `source_format in {"pdf", "html"}`, and valid `LegalDocument` construction.
+  - Validates JSON structure, unique `document_id`s, `category in {"rti", "consumer"}`, `document_type in {"act", "guidance"}`, `source_format == "pdf"`, required `local_path`, and valid `LegalDocument` construction.
   - When `verify_files=True`, checks that every `local_path` resolves inside `DATA_RAW_DIR` (preventing path traversal) and exists on disk, raising a clear error listing missing files if any manual download is incomplete.
 - Export helpers cleanly in `src/ingestion/__init__.py`.
 

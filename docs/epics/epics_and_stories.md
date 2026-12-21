@@ -69,18 +69,18 @@ Before or alongside the coding stories, these steps must be performed by you:
 ## Epic 2: Document Collection & Ingestion Pipeline
 
 ### Story 2.1 — Source Acquisition & Provenance Metadata
-*As a researcher, I want official RTI and Consumer Protection texts and public guidance documents saved with provenance metadata so every answer cites accurate dates and permitted sources.*
+*As a researcher, I want official RTI and Consumer Protection PDFs saved with provenance metadata so every answer cites accurate dates and permitted sources.*
 - **Tasks:**
-  - [ ] T2.1.1: *(User Action)* Download official RTI Act and Consumer Protection Act PDFs from `indiacode.nic.in` and approved public government guidance pages into `data/raw/rti/` and `data/raw/consumer/`.
-  - [ ] T2.1.2: Create provenance manifest `data/raw/sources_manifest.json` capturing `title`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `act_year`, and `language`, plus implement manifest validation (`src/ingestion/manifest.py`).
+  - [x] T2.1.1: *(User Action)* Download official RTI Act and Consumer Protection Act PDFs from `indiacode.nic.in` into `data/raw/rti/` and `data/raw/consumer/`.
+  - [x] T2.1.2: Create provenance manifest `data/raw/sources_manifest.json` capturing `title`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `act_year`, and `language`, plus implement manifest validation (`src/ingestion/manifest.py`).
 
-### Story 2.2 — PDF & Webpage Text Extraction & Section Parsing
-*As a data engineer, I want clean, structured in-memory extraction of text, page numbers, and legal sections into validated `LegalDocument` and `LegalSection` objects for Direct-to-Atlas ingestion.*
+### Story 2.2 — PDF Text Extraction & Section Parsing
+*As a data engineer, I want clean, structured in-memory extraction of text, page numbers, and legal sections from official PDFs into validated `LegalDocument` and `LegalSection` objects for Direct-to-Atlas ingestion.*
 - **Tasks:**
-  - [ ] T2.2.1: Build PDF extraction module (`src/ingestion/pdf_extractor.py`) using `pypdf` to extract text per page while handling headers/footers and whitespace cleanup.
-  - [ ] T2.2.2: Build webpage extraction module (`src/ingestion/web_extractor.py`) using `requests` and `beautifulsoup4` for public guidance pages.
-  - [ ] T2.2.3: Build section parser (`src/ingestion/section_parser.py`) to detect statutory section boundaries (`Section 1`, `Section 6`, etc.) and construct `LegalDocument` and `LegalSection` objects.
-  - [ ] T2.2.4: Build in-memory extraction orchestrator (`src/ingestion/extractor.py`) returning validated `LegalDocument` and `LegalSection` objects directly to the ingestion pipeline (skipping intermediate `data/processed/` JSON files on disk).
+  - [x] T2.2.1: Build PDF extraction module (`src/ingestion/pdf_extractor.py`) using `pypdf` to extract text per page while handling headers/footers, watermarks, footnotes, and whitespace cleanup.
+  - [~] T2.2.2: ~~Build webpage extraction module (`src/ingestion/web_extractor.py`)~~ *(Removed — PDF-only corpus decision; official Acts & Rules are all PDFs).*
+  - [x] T2.2.3: Build section parser (`src/ingestion/section_parser.py`) to detect statutory section boundaries (`Section 1`, `Section 6`, Schedules, etc.) and construct `LegalSection` objects.
+  - [x] T2.2.4: Build in-memory extraction orchestrator (`src/ingestion/extractor.py`) returning validated `LegalDocument` and `LegalSection` objects directly to the ingestion pipeline (skipping intermediate `data/processed/` JSON files on disk).
 
 ### Story 2.3 — MongoDB Atlas Ingestion & Document Exploration
 *As a developer, I want to upsert extracted `legal_documents` and `legal_sections` directly into MongoDB Atlas and inspect them in `notebooks/01_document_exploration.ipynb`.*

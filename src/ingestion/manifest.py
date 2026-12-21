@@ -21,7 +21,7 @@ from src.models.legal_document import LegalDocument
 DEFAULT_MANIFEST_FILENAME: str = "sources_manifest.json"
 VALID_CATEGORIES: frozenset[str] = frozenset({"rti", "consumer"})
 VALID_DOCUMENT_TYPES: frozenset[str] = frozenset({"act", "guidance"})
-VALID_SOURCE_FORMATS: frozenset[str] = frozenset({"pdf", "html"})
+VALID_SOURCE_FORMATS: frozenset[str] = frozenset({"pdf"})
 
 _REQUIRED_ENTRY_KEYS: tuple[str, ...] = (
     "document_id",
@@ -128,12 +128,10 @@ class SourceEntry:
         self.local_path = validate_optional_str(self.local_path, "local_path")
 
         if self.local_path is None:
-            if self.source_format == "pdf":
-                raise ValueError(
-                    f"'local_path' is required for pdf source '{self.document_id}'."
-                )
-        else:
-            self.local_path = _validate_relative_local_path(self.local_path)
+            raise ValueError(
+                f"'local_path' is required for source '{self.document_id}'."
+            )
+        self.local_path = _validate_relative_local_path(self.local_path)
 
     def resolve_local_path(self, raw_dir: Path | None = None) -> Optional[Path]:
         """Resolve `local_path` inside `raw_dir`, rejecting escapes."""
