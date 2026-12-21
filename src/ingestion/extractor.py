@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 from src.ingestion.manifest import SourceEntry
-from src.ingestion.pdf_extractor import extract_pdf_pages
+from src.ingestion.pdf_extractor import assert_no_devanagari, extract_pdf_pages
 from src.ingestion.section_parser import (
     make_section_id,
     parse_act_pages,
+    parse_rules_pages,
 )
 from src.models.legal_document import LegalDocument
 from src.models.legal_section import LegalSection
@@ -56,7 +57,11 @@ def extract_source(
             f"PDF source '{entry.document_id}' is missing a local_path."
         )
 
-    pages = extract_pdf_pages(resolved_path, reader=pdf_reader)
+    pages = extract_pdf_pages(
+        resolved_path,
+        reader=pdf_reader,
+        english_only=(document.language.lower() == "en"),
+    )
     page_count = len(pages)
 
     if entry.document_type == "act":
@@ -66,30 +71,44 @@ def extract_source(
             language=document.language,
         )
     else:
-        # Guidance/rules PDFs: emit one section per non-empty page with 1-based page numbers.
-        sections = []
-        guidance_idx = 0
-        for page in pages:
-            content = page.text.strip()
-            if not content:
-                continue
-            guidance_idx += 1
-            section_number = f"Guidance {guidance_idx}"
-            sections.append(
-                LegalSection(
-                    section_id=make_section_id(document.document_id, section_number),
-                    document_id=document.document_id,
-                    section_number=section_number,
-                    section_title=f"Page {page.page_number}",
-                    content=content,
-                    page_number=page.page_number,
-                    language=document.language,
+        # Rules PDFs: parse numbered `Rule N.` headings (plus appendices / multi-notification restarts).
+        # Fallback to page-by-page `Guidance N` if a guidance PDF has no numbered rules.
+        try:
+            sections = parse_rules_pages(
+                pages,
+                document_id=document.document_id,
+                language=document.language,
+            )
+        except ValueError:
+            sections = []
+            guidance_idx = 0
+            for page in pages:
+                content = page.text.strip()
+                if not content:
+                    continue
+                guidance_idx += 1
+                section_number = f"Guidance {guidance_idx}"
+                sections.append(
+                    LegalSection(
+                        section_id=make_section_id(document.document_id, section_number),
+                        document_id=document.document_id,
+                        section_number=section_number,
+                        section_title=f"Page {page.page_number}",
+                        content=content,
+                        page_number=page.page_number,
+                        language=document.language,
+                    )
                 )
-            )
-        if not sections:
-            raise ValueError(
-                f"No guidance text extracted from PDF '{entry.document_id}'."
-            )
+            if not sections:
+                raise ValueError(
+                    f"No guidance text extracted from PDF '{entry.document_id}'."
+                )
+
+    if document.language.lower() == "en":
+        for sec in sections:
+            assert_no_devanagari(sec.content, label=sec.section_id)
+            if sec.section_title:
+                assert_no_devanagari(sec.section_title, label=sec.section_id)
 
     return ExtractedDocument(
         document=document,

@@ -15,6 +15,24 @@ _STANDALONE_PAGE_NUM_RE = re.compile(r"^\s*\d{1,4}\s*$")
 _ARRANGEMENT_HEADER_RE = re.compile(
     r"^\s*ARRANGEMENT\s+OF\s+SECTIONS\s*$", re.IGNORECASE
 )
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+_ENGLISH_NOTIFICATION_START_RE = re.compile(
+    r"^\s*MINISTRY\s+OF\s+[A-Z]", re.IGNORECASE
+)
+_GAZETTE_NOISE_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:\d+\s+)?THE\s+GAZETTE\s+OF\s+INDIA\s*:\s*EXTRAORDINARY\b.*"
+    r"|\[PART\s+[IVX1]+\s*[—–-]\s*Sec\.?\s*3\(i\)\].*"
+    r"|\[भाग\s+[IIIVX\d]+.*"
+    r"|3\(i\)\]\s*%RR\s*:.*"
+    r"|\d{3,5}\s+GI/\d{4}\s*\(\d+\)\s*$"
+    r"|Uploaded\s+by\s+Dte\.\s*of\s*Printing\b.*"
+    r"|and\s+Published\s+by\s+the\s+Controller\s+of\s+Publications\b.*"
+    r"|'g\s+q8\s+6-112--2\s*$"
+    r")",
+    re.IGNORECASE,
+)
 _FOOTNOTE_START_RE = re.compile(
     r"^\s*\d+\.\s+(?:"
     r"(?:Subs|Ins|Omitted|Added|Substituted|Inserted|Renumbered|Rep|Read)\b"
@@ -138,21 +156,85 @@ def _is_footnote_block(block: list[str]) -> bool:
     return saw_item
 
 
+def assert_no_devanagari(text: str, *, label: str = "text") -> None:
+    """Raise ValueError if any Hindi Devanagari character remains in extracted text."""
+    match = _DEVANAGARI_RE.search(text)
+    if match:
+        snippet = text[max(0, match.start() - 20) : match.end() + 20].replace("\n", " ")
+        raise ValueError(
+            f"Unexpected Devanagari text detected in {label}: {snippet!r}"
+        )
+
+
+def _filter_english_lines(lines: list[str]) -> list[str]:
+    """Filter bilingual Gazette PDF pages down to clean English lines only.
+
+    - Hindi-only pages (Devanagari dominates with no `MINISTRY OF ...` header)
+      are dropped completely so stray Hindi-side numbers never leak through.
+    - Hindi -> English transition pages slice starting at `MINISTRY OF ...`.
+    - English -> Hindi transition pages truncate at the first Devanagari line
+      after English content begins.
+    - Any remaining Devanagari-bearing line is dropped as a final safety net.
+    """
+    if not any(_DEVANAGARI_RE.search(ln) for ln in lines):
+        return lines
+
+    # Check for a Hindi -> English notification boundary.
+    eng_start_idx: int | None = None
+    for idx, ln in enumerate(lines):
+        if _ENGLISH_NOTIFICATION_START_RE.match(ln):
+            eng_start_idx = idx
+            break
+
+    if eng_start_idx is not None:
+        # Keep only from the English ministry header onward.
+        lines = lines[eng_start_idx:]
+        # If another Hindi notification starts later on the same page, truncate it.
+        for idx, ln in enumerate(lines):
+            if _DEVANAGARI_RE.search(ln):
+                lines = lines[:idx]
+                break
+    else:
+        dev_count = sum(len(_DEVANAGARI_RE.findall(ln)) for ln in lines)
+        lat_count = sum(len(_LATIN_RE.findall(ln)) for ln in lines)
+        # Drop Hindi-dominant pages completely (prevents stray digits/brackets leaking).
+        if dev_count >= lat_count:
+            return []
+        # English -> Hindi transition page: keep English prefix up to first Devanagari line.
+        for idx, ln in enumerate(lines):
+            if _DEVANAGARI_RE.search(ln):
+                lines = lines[:idx]
+                break
+
+    return [ln for ln in lines if not _DEVANAGARI_RE.search(ln)]
+
+
 def clean_page_text(
     raw_text: str,
     page_number: int,
     *,
     repeated_headers: set[str] | None = None,
+    english_only: bool = True,
 ) -> str:
     """Clean recurring PDF noise from one page while preserving legal text.
 
-    Removes standalone page numbers, trailing India Code watermarks, repeating
+    Removes standalone page numbers, trailing India Code watermarks, Gazette
+    running headers/printer footers, optional bilingual Hindi blocks, repeating
     edge headers/footers, and bottom-of-page amendment footnotes without altering
     statutory deadlines, fees, subsection markers, or bracketed text.
     """
     headers_cf = repeated_headers or set()
     normalized = raw_text.replace("\r\n", "\n").replace("\r", "\n")
     raw_lines = [_normalize_whitespace_line(ln) for ln in normalized.split("\n")]
+
+    # Drop Gazette running headers/printer footers first so bilingual headers
+    # (e.g., `[भाग II—खण् ड 3(i)]`) don't trigger English-page truncation.
+    raw_lines = [ln for ln in raw_lines if not _GAZETTE_NOISE_RE.match(ln)]
+
+    if english_only:
+        raw_lines = _filter_english_lines(raw_lines)
+        if not raw_lines:
+            return ""
 
     # Drop leading blank lines and standalone page number on line 1.
     while raw_lines and not raw_lines[0]:
@@ -216,12 +298,15 @@ def extract_pdf_pages(
     pdf_path: Path | str,
     *,
     reader: Any = None,
+    english_only: bool = True,
 ) -> list[PageText]:
     """Extract cleaned 1-based page text from a PDF file.
 
     Args:
         pdf_path: Path to the source PDF on disk.
         reader: Optional pre-built PDF reader object (used for offline testing).
+        english_only: When True, strips Devanagari/Hindi blocks from bilingual
+            Gazette PDFs so only English text is returned.
 
     Returns:
         Ordered list of `PageText` entries with 1-based `page_number`.
@@ -253,7 +338,12 @@ def extract_pdf_pages(
     total_chars = 0
 
     for idx, raw_text in enumerate(raw_pages, start=1):
-        cleaned = clean_page_text(raw_text, idx, repeated_headers=repeated_headers)
+        cleaned = clean_page_text(
+            raw_text,
+            idx,
+            repeated_headers=repeated_headers,
+            english_only=english_only,
+        )
         total_chars += len(cleaned.strip())
         pages.append(PageText(page_number=idx, text=cleaned))
 

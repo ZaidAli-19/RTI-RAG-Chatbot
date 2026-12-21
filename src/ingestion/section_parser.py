@@ -5,10 +5,26 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from src.ingestion.pdf_extractor import PageText
+from src.ingestion.pdf_extractor import PageText, assert_no_devanagari
 from src.models.legal_section import LegalSection
 
 _ENACTING_FORMULA_RE = re.compile(r"BE\s+it\s+enacted\s+by\s+Parliament", re.IGNORECASE)
+_RULES_ENACTING_RE = re.compile(r"makes?\s+the\s+following\s+rules", re.IGNORECASE)
+_RULES_TITLE_RE = re.compile(
+    r"may\s+be\s+called\s+the\s+(?:Consumer\s+Protection\s+)?\(([^)]+)\)\s*Rules",
+    re.IGNORECASE,
+)
+_RULE_HEADING_RE = re.compile(
+    r"^\s*([1-9]\d*|I)\.\s+([A-Z][^.:\n]{2,160}?)(?:\.\s*[—–:-]+|\s*[—–:-]+)\s*(.*)$"
+)
+_RULE_PREFIX_RE = re.compile(r"^\s*([1-9]\d*|I)\.\s+([A-Z].+)$")
+_RULE_APPENDIX_RE = re.compile(
+    r"^\s*(SCHEDULE\s*[-–]?\s*[IVX\d]+|FORMAT\s+OF\s+APPEAL)\s*$", re.IGNORECASE
+)
+_GAZETTE_SIGNATURE_RE = re.compile(
+    r"^\s*(?:\[F\.\s*No\.|AMIT\s+MEHTA|ANUPAM\s+MISHRA|[A-Z][A-Z\s.]+,\s*Jt\.\s*Secy\.?)",
+    re.IGNORECASE,
+)
 _ARRANGEMENT_RE = re.compile(r"^\s*ARRANGEMENT\s+OF\s+SECTIONS\s*$", re.IGNORECASE)
 _CHAPTER_HEADING_RE = re.compile(r"^\s*CHAPTER\s+[IVXLC\d]+\b", re.IGNORECASE)
 _OBJECTS_AND_REASONS_RE = re.compile(
@@ -485,4 +501,203 @@ def parse_act_pages(
 
     _flush_statutory()
     _flush_schedule()
+    return _validate_sections(sections, document_id)
+
+
+def _format_rule_label(raw_num: int, prefix: Optional[str]) -> str:
+    """Format a rule label like `'Rule 7'` or `'General Rules - Rule 5'`."""
+    if prefix:
+        return f"{prefix} - Rule {raw_num}"
+    return f"Rule {raw_num}"
+
+
+def _extract_rule_prefix(text: str) -> Optional[str]:
+    """Extract a short label like `'General Rules'` from `'called the ... (General) Rules'`."""
+    match = _RULES_TITLE_RE.search(text)
+    if match:
+        short = re.sub(r"\s+", " ", match.group(1)).strip().title()
+        return f"{short} Rules"
+    return None
+
+
+def parse_rules_pages(
+    pages: list[PageText],
+    *,
+    document_id: str,
+    language: str,
+) -> list[LegalSection]:
+    """Parse Indian Gazette Rules PDFs into validated `LegalSection` objects.
+
+    Handles OCR `I.` for Rule 1, trailing Gazette signatures, `SCHEDULE-I` /
+    `FORMAT OF APPEAL` appendices, and multi-notification Gazette PDFs where
+    rule numbering restarts at Rule 1 (e.g., Commissions Rules 2020 followed by
+    General Rules 2020).
+    """
+    lines = _pages_to_lines(pages)
+    if not lines:
+        raise ValueError(f"Document '{document_id}' has no text lines to parse.")
+
+    # Skip preamble up to `makes the following rules` when present.
+    start_idx = 0
+    for idx, (_, ln) in enumerate(lines):
+        if _RULES_ENACTING_RE.search(ln):
+            start_idx = idx + 1
+            break
+
+    sections: list[LegalSection] = []
+    current_num: Optional[int] = None
+    current_title: Optional[str] = None
+    current_page: Optional[int] = None
+    current_body: list[str] = []
+    current_prefix: Optional[str] = None
+
+    appendix_name: Optional[str] = None
+    appendix_page: Optional[int] = None
+    appendix_body: list[str] = []
+
+    last_num: Optional[int] = None
+    seen_labels: set[str] = set()
+    notification_count = 0
+
+    def _flush_rule() -> None:
+        nonlocal current_num, current_title, current_page, current_body
+        if current_num is not None:
+            label = _format_rule_label(current_num, current_prefix)
+            # Strip trailing Gazette signature / file-number lines.
+            while current_body and (
+                not current_body[-1].strip()
+                or _GAZETTE_SIGNATURE_RE.match(current_body[-1])
+            ):
+                current_body.pop()
+            sec = _finalize_section(
+                document_id=document_id,
+                section_number=label,
+                section_title=current_title,
+                body_lines=current_body,
+                page_number=current_page,
+                language=language,
+                preserve_list_lines=True,
+            )
+            if language.lower() == "en":
+                assert_no_devanagari(sec.content, label=sec.section_id)
+                if sec.section_title:
+                    assert_no_devanagari(sec.section_title, label=sec.section_id)
+            sections.append(sec)
+            seen_labels.add(label)
+            current_num = None
+            current_title = None
+            current_page = None
+            current_body = []
+
+    def _flush_appendix() -> None:
+        nonlocal appendix_name, appendix_page, appendix_body
+        if appendix_name is not None:
+            while appendix_body and (
+                not appendix_body[-1].strip()
+                or _GAZETTE_SIGNATURE_RE.match(appendix_body[-1])
+            ):
+                appendix_body.pop()
+            sec = _finalize_section(
+                document_id=document_id,
+                section_number=appendix_name,
+                section_title=None,
+                body_lines=appendix_body,
+                page_number=appendix_page,
+                language=language,
+                preserve_list_lines=True,
+            )
+            if language.lower() == "en":
+                assert_no_devanagari(sec.content, label=sec.section_id)
+            sections.append(sec)
+            appendix_name = None
+            appendix_page = None
+            appendix_body = []
+
+    idx = start_idx
+    while idx < len(lines):
+        page_num, line = lines[idx]
+
+        # Skip stray Gazette file-number / signature lines between blocks.
+        if _GAZETTE_SIGNATURE_RE.match(line):
+            idx += 1
+            continue
+
+        # Detect start of a rule (including wrapped 2-3 line titles like Rule 10)
+        # or restart of a second notification inside the same Gazette PDF.
+        rule_match = _RULE_HEADING_RE.match(line)
+        matched_next_idx = idx + 1
+        if rule_match is None:
+            prefix_match = _RULE_PREFIX_RE.match(line)
+            if prefix_match and not line.endswith("."):
+                combined = line
+                for offset in range(1, _MAX_TITLE_WRAP_LINES):
+                    cand_idx = idx + offset
+                    if cand_idx >= len(lines):
+                        break
+                    _, cand_line = lines[cand_idx]
+                    if not cand_line or _RULE_PREFIX_RE.match(cand_line):
+                        break
+                    combined = f"{combined} {cand_line}"
+                    stitched = _RULE_HEADING_RE.match(combined)
+                    if stitched:
+                        rule_match = stitched
+                        matched_next_idx = cand_idx + 1
+                        break
+
+        if rule_match:
+            raw_token = rule_match.group(1)
+            rule_num = 1 if raw_token == "I" else int(raw_token)
+            rule_title = rule_match.group(2).strip()
+            rest = rule_match.group(3).strip()
+
+            is_restart = (
+                rule_num == 1
+                and last_num is not None
+                and last_num >= 2
+                and "short title" in rule_title.lower()
+            )
+            is_valid_next = (
+                last_num is None
+                or (last_num < rule_num <= last_num + 3 and appendix_name is None)
+                or is_restart
+            )
+
+            if is_valid_next:
+                _flush_rule()
+                _flush_appendix()
+                if is_restart:
+                    notification_count += 1
+                    # Peek ahead a few lines to read the new notification's short title.
+                    peek = " ".join(
+                        lines[j][1] for j in range(idx, min(idx + 5, len(lines)))
+                    )
+                    current_prefix = _extract_rule_prefix(peek) or f"Part {notification_count + 1}"
+                current_num = rule_num
+                current_title = rule_title
+                current_page = page_num
+                current_body = [rest] if rest else []
+                last_num = rule_num
+                idx = matched_next_idx
+                continue
+
+        # Detect appendices like `SCHEDULE-I` or `FORMAT OF APPEAL`.
+        app_match = _RULE_APPENDIX_RE.match(line)
+        if app_match and (current_num is not None or sections):
+            _flush_rule()
+            _flush_appendix()
+            raw_app = re.sub(r"\s+", " ", app_match.group(1)).strip()
+            appendix_name = raw_app.title().replace("-I", "-I").replace("Of", "of")
+            appendix_page = page_num
+            appendix_body = []
+            idx += 1
+            continue
+
+        if appendix_name is not None:
+            appendix_body.append(line)
+        elif current_num is not None:
+            current_body.append(line)
+        idx += 1
+
+    _flush_rule()
+    _flush_appendix()
     return _validate_sections(sections, document_id)

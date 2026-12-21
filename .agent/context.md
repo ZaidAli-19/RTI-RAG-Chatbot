@@ -10,12 +10,13 @@
   - `src/models/` (`dataclasses`: `LegalDocument`, `LegalSection`, `DocumentChunk`, `_validation.py`)
   - `src/database/mongodb_client.py` (collections: `legal_documents`, `legal_sections`, `document_chunks`)
 - **Epic 2 (Document Collection & Ingestion Pipeline):** **In Progress (Stories 2.1–2.2 Completed; Story 2.3 Not Started Yet).**
-  - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified.
-    - `rti_act_2005` → `data/raw/rti/RTI Act 2005.pdf` (`document_date`: `2025-11-18`)
-    - `consumer_protection_act_2019` → `data/raw/consumer/Consumer Protection Act 2019.pdf` (`document_date`: `2026-09-01`)
-  - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; `web_extractor.py` removed per PDF-only decision).
-    - `rti_act_2005`: 25 pages → **33 `LegalSection`s** (`Section 1`–`Section 31` + `First Schedule` + `Second Schedule`).
-    - `consumer_protection_act_2019`: 42 pages → **107 `LegalSection`s** (`Section 1`–`Section 107`, including all 8 wrapped multi-line titles).
+  - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified (5 official PDFs in `data/raw/`):
+    - `rti_act_2005` → `data/raw/rti/RTI Act 2005.pdf` (`document_date`: `2025-11-18`) — 25 pp. → **33** `LegalSection`s
+    - `rti_rules_2012` → `data/raw/rti/RTIRules_2012_English_0.pdf` (`document_date`: `2012-07-31`) — 4 pp. → **16** `LegalSection`s (`Rule 1`–`15` + `Format of Appeal`)
+    - `consumer_protection_act_2019` → `data/raw/consumer/Consumer Protection Act 2019.pdf` (`document_date`: `2026-09-01`) — 42 pp. → **107** `LegalSection`s
+    - `consumer_commissions_rules_2020` → `data/raw/consumer/Consumer Protection (Consumer Disputes Redressal Commissions).pdf` (`document_date`: `2020-07-15`) — 18 pp., bilingual stripped → **24** English `LegalSection`s (`Rule 1`–`18` + `Schedule-I` + `General Rules - Rule 1`–`5`)
+    - `consumer_jurisdiction_rules_2021` → `data/raw/consumer/Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021.pdf` (`document_date`: `2021-12-30`) — 1 p., bilingual stripped → **5** English `LegalSection`s (`Rule 1`–`5`)
+  - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; `web_extractor.py` removed per PDF-only decision; deterministic Hindi Devanagari stripping + `assert_no_devanagari` guard; total **185 pure-English `LegalSection`s** across 5 PDFs).
   - Remaining story spec:
     - `docs/epics/epic_2_document_ingestion/story_2_3_document_exploration_and_mongodb_ingestion.md`
   - **Next Action:** Implement Story 2.3 (`src/ingestion/ingest.py` CLI with `--dry-run` + idempotent MongoDB Atlas upserts + `notebooks/01_document_exploration.ipynb`).

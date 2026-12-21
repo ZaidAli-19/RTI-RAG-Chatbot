@@ -9,6 +9,7 @@ from pathlib import Path
 from src.ingestion import (
     PageText,
     SourceEntry,
+    assert_no_devanagari,
     clean_page_text,
     extract_all_sources,
     extract_pdf_pages,
@@ -16,6 +17,7 @@ from src.ingestion import (
     load_sources_manifest,
     make_section_id,
     parse_act_pages,
+    parse_rules_pages,
     strip_amendment_markers,
 )
 from src.models.legal_document import LegalDocument
@@ -70,6 +72,39 @@ class PdfExtractorTests(unittest.TestCase):
             self.assertNotIn("SAMPLE ACT HEADER", page.text)
             self.assertNotIn("IndiaCode", page.text)
         self.assertIn("First page body text.", pages[0].text)
+
+    def test_clean_page_strips_bilingual_hindi_and_gazette_headers(self) -> None:
+        # Hindi-only page should be dropped completely (no stray digits).
+        hindi_only = "3\n[भाग II—खण् ड 3(i)] भारत का राजपत्र : असाधारण\n7. शिकायत दायर करने के लिए शुल्क (1) 2020"
+        self.assertEqual(clean_page_text(hindi_only, 3, english_only=True), "")
+
+        # Hindi -> English transition page keeps from MINISTRY OF ... onward.
+        mixed_start = (
+            "[भाग II—खण् ड 3(i)] भारत का राजपत्र\n"
+            "2020 का 35\n"
+            "MINISTRY OF CONSUMER AFFAIRS, FOOD AND PUBLIC DISTRIBUTION\n"
+            "1. Short title.—These rules apply."
+        )
+        cleaned_start = clean_page_text(mixed_start, 9, english_only=True)
+        self.assertIn("MINISTRY OF CONSUMER AFFAIRS", cleaned_start)
+        self.assertIn("Short title", cleaned_start)
+        assert_no_devanagari(cleaned_start)
+
+        # English -> Hindi transition page keeps English prefix only.
+        mixed_end = (
+            "16 THE GAZETTE OF INDIA : EXTRAORDINARY [PART II—SEC. 3(i)]\n"
+            "Training under Confonet\n"
+            "अधिसूचना\n"
+            "नई दिल्ली"
+        )
+        cleaned_end = clean_page_text(mixed_end, 16, english_only=True)
+        self.assertIn("Training under Confonet", cleaned_end)
+        self.assertNotIn("THE GAZETTE", cleaned_end)
+        assert_no_devanagari(cleaned_end)
+
+        # Devanagari guard rejects any surviving Hindi character.
+        with self.assertRaises(ValueError):
+            assert_no_devanagari("hello हिन्दी world", label="test_sec")
 
     def test_extract_pdf_pages_rejects_encrypted_and_empty_pdfs(self) -> None:
         with self.assertRaises(ValueError) as ctx:
@@ -161,6 +196,38 @@ class SectionParserTests(unittest.TestCase):
         self.assertIn("[(1A) Rule]", cleaned)
         self.assertNotIn("1***", cleaned)
         self.assertNotIn("3[", cleaned)
+
+    def test_parse_rules_pages_handles_multi_notification_and_wrap(self) -> None:
+        pages = [
+            PageText(
+                page_number=1,
+                text=(
+                    "the Central Government hereby makes the following rules, namely:—\n"
+                    "I. Short title and commencement —(1) These rules may be called the Main Rules.\n"
+                    "2. Long wrapped\n"
+                    "rule title.—(1) Body with Rs. 10.\n"
+                    "SCHEDULE-I\n"
+                    "1. Table row.\n"
+                    "[F. No. J-10/6/2018-CPU]\n"
+                    "AMIT MEHTA, Jt. Secy.\n"
+                    "1. Short title and commencement.—(1) These rules may be called the Consumer Protection (General) Rules, 2020.\n"
+                    "2. Invoice.—Issue receipt.\n"
+                ),
+            )
+        ]
+        sections = parse_rules_pages(pages, document_id="rules_doc", language="en")
+        self.assertEqual(
+            [s.section_number for s in sections],
+            [
+                "Rule 1",
+                "Rule 2",
+                "Schedule-I",
+                "General Rules - Rule 1",
+                "General Rules - Rule 2",
+            ],
+        )
+        self.assertEqual(sections[1].section_title, "Long wrapped rule title")
+        self.assertNotIn("AMIT MEHTA", sections[2].content)
 
     def test_make_section_id_slugs(self) -> None:
         self.assertEqual(make_section_id("rti_act_2005", "Section 6"), "rti_act_2005__sec_6")
@@ -258,8 +325,14 @@ class ExtractorOrchestratorTests(unittest.TestCase):
 
         self.assertEqual(run_one["rti_act_2005"].page_count, 25)
         self.assertEqual(run_one["rti_act_2005"].section_count, 33)
+        self.assertEqual(run_one["rti_rules_2012"].page_count, 4)
+        self.assertEqual(run_one["rti_rules_2012"].section_count, 16)
         self.assertEqual(run_one["consumer_protection_act_2019"].page_count, 42)
         self.assertEqual(run_one["consumer_protection_act_2019"].section_count, 107)
+        self.assertEqual(run_one["consumer_commissions_rules_2020"].page_count, 18)
+        self.assertEqual(run_one["consumer_commissions_rules_2020"].section_count, 24)
+        self.assertEqual(run_one["consumer_jurisdiction_rules_2021"].page_count, 1)
+        self.assertEqual(run_one["consumer_jurisdiction_rules_2021"].section_count, 5)
 
         for doc_id in run_one:
             self.assertEqual(
@@ -269,6 +342,31 @@ class ExtractorOrchestratorTests(unittest.TestCase):
             for section in run_one[doc_id].sections:
                 self.assertNotIn("indiacode", section.content.lower())
                 self.assertNotIn("statement of objects", section.content.lower())
+                assert_no_devanagari(section.content, label=section.section_id)
+                if section.section_title:
+                    assert_no_devanagari(section.section_title, label=section.section_id)
+
+        # Spot-check critical citizen fees & jurisdiction thresholds.
+        rti_rules = {s.section_number: s.content for s in run_one["rti_rules_2012"].sections}
+        self.assertIn("rupees ten", rti_rules["Rule 3"].lower())
+        self.assertIn("rupees two", rti_rules["Rule 4"].lower())
+        self.assertIn("below poverty line", rti_rules["Rule 5"].lower())
+
+        comm_rules = {
+            s.section_number: s.content
+            for s in run_one["consumer_commissions_rules_2020"].sections
+        }
+        self.assertIn("Rs.200", comm_rules["Rule 7"])
+        self.assertIn("Rs.7500", comm_rules["Rule 7"])
+        self.assertIn("Rule 10", comm_rules)
+
+        jur_rules = {
+            s.section_number: s.content
+            for s in run_one["consumer_jurisdiction_rules_2021"].sections
+        }
+        self.assertIn("fifty lakh", jur_rules["Rule 3"].lower())
+        self.assertIn("two crore", jur_rules["Rule 4"].lower())
+        self.assertIn("two crore", jur_rules["Rule 5"].lower())
 
 
 if __name__ == "__main__":

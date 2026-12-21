@@ -15,6 +15,21 @@
     "local_path": "rti/RTI Act 2005.pdf"
   },
   {
+    "document_id": "rti_rules_2012",
+    "category": "rti",
+    "title": "Right to Information Rules, 2012",
+    "document_type": "guidance",
+    "act_year": 2012,
+    "source_url": "https://dopt.gov.in",
+    "source_name": "Gazette of India — Ministry of Personnel, Public Grievances and Pensions (DoPT)",
+    "download_date": "2026-12-21",
+    "document_date": "2012-07-31",
+    "reuse_permission": "Public statutory rules — Government of India",
+    "language": "en",
+    "source_format": "pdf",
+    "local_path": "rti/RTIRules_2012_English_0.pdf"
+  },
+  {
     "document_id": "consumer_protection_act_2019",
     "category": "consumer",
     "title": "Consumer Protection Act, 2019",
@@ -28,5 +43,35 @@
     "language": "en",
     "source_format": "pdf",
     "local_path": "consumer/Consumer Protection Act 2019.pdf"
+  },
+  {
+    "document_id": "consumer_commissions_rules_2020",
+    "category": "consumer",
+    "title": "Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020",
+    "document_type": "guidance",
+    "act_year": 2020,
+    "source_url": "https://consumeraffairs.gov.in",
+    "source_name": "Gazette of India — Ministry of Consumer Affairs, Food and Public Distribution",
+    "download_date": "2026-12-21",
+    "document_date": "2020-07-15",
+    "reuse_permission": "Public statutory rules — Government of India",
+    "language": "en",
+    "source_format": "pdf",
+    "local_path": "consumer/Consumer Protection (Consumer Disputes Redressal Commissions).pdf"
+  },
+  {
+    "document_id": "consumer_jurisdiction_rules_2021",
+    "category": "consumer",
+    "title": "Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021",
+    "document_type": "guidance",
+    "act_year": 2021,
+    "source_url": "https://consumeraffairs.gov.in",
+    "source_name": "Gazette of India — Ministry of Consumer Affairs, Food and Public Distribution",
+    "download_date": "2026-12-21",
+    "document_date": "2021-12-30",
+    "reuse_permission": "Public statutory rules — Government of India",
+    "language": "en",
+    "source_format": "pdf",
+    "local_path": "consumer/Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021.pdf"
   }
 ]

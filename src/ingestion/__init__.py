@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
 from src.ingestion.extractor import (
     ExtractedDocument,
     extract_all_sources,
@@ -17,6 +20,7 @@ from src.ingestion.manifest import (
 )
 from src.ingestion.pdf_extractor import (
     PageText,
+    assert_no_devanagari,
     clean_page_text,
     extract_pdf_pages,
 )
@@ -24,18 +28,48 @@ from src.ingestion.section_parser import (
     make_section_id,
     normalize_section_key,
     parse_act_pages,
+    parse_rules_pages,
     strip_amendment_markers,
+)
+
+if TYPE_CHECKING:
+    from src.ingestion.ingest import (
+        INDEX_DOCUMENTS_ID,
+        INDEX_SECTIONS_DOCUMENT_ID,
+        INDEX_SECTIONS_ID,
+        IngestionSummary,
+        ensure_ingestion_indexes,
+        run_ingestion,
+        upsert_extracted_document,
+    )
+
+_LAZY_INGEST_EXPORTS: frozenset[str] = frozenset(
+    {
+        "INDEX_DOCUMENTS_ID",
+        "INDEX_SECTIONS_DOCUMENT_ID",
+        "INDEX_SECTIONS_ID",
+        "IngestionSummary",
+        "ensure_ingestion_indexes",
+        "run_ingestion",
+        "upsert_extracted_document",
+    }
 )
 
 __all__ = [
     "DEFAULT_MANIFEST_FILENAME",
+    "INDEX_DOCUMENTS_ID",
+    "INDEX_SECTIONS_DOCUMENT_ID",
+    "INDEX_SECTIONS_ID",
     "VALID_CATEGORIES",
     "VALID_DOCUMENT_TYPES",
     "VALID_SOURCE_FORMATS",
     "ExtractedDocument",
+    "IngestionSummary",
     "PageText",
     "SourceEntry",
+    "assert_no_devanagari",
     "clean_page_text",
+    "ensure_ingestion_indexes",
     "extract_all_sources",
     "extract_pdf_pages",
     "extract_source",
@@ -43,5 +77,21 @@ __all__ = [
     "make_section_id",
     "normalize_section_key",
     "parse_act_pages",
+    "parse_rules_pages",
+    "run_ingestion",
     "strip_amendment_markers",
+    "upsert_extracted_document",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily expose `ingest` helpers to avoid RuntimeWarning on `python -m src.ingestion.ingest`."""
+    if name in _LAZY_INGEST_EXPORTS:
+        module = import_module("src.ingestion.ingest")
+        return getattr(module, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Include lazily exported public symbols in `dir(src.ingestion)`."""
+    return sorted(set(globals()) | set(__all__))
