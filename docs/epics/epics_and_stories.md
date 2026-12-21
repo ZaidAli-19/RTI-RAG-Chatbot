@@ -8,9 +8,9 @@ This roadmap breaks down **Citizen Rights Guide (Project 5B: RTI & Consumer Prot
 
 Before or alongside the coding stories, these steps must be performed by you:
 
-1. **Choose the Target Indian Language (Before Epic 3 / Story 3.5)**
-   - Pick the single Indian language the chatbot will support alongside English (e.g., Hindi, Marathi, Tamil, Bengali, etc.).
-   - Confirm availability of a native speaker (yourself or a teammate) to rate Indian-language answers during evaluation (Epic 7).
+1. **Target Indian Language Selected: Hindi (`hi`)**
+   - Bilingual language pair confirmed: **English (`en`)** and **Hindi (`hi`)**.
+   - Confirm availability of a native Hindi speaker (yourself or a teammate) to rate Hindi answers during evaluation (Epic 7).
 2. **Create API Keys & MongoDB Atlas Cluster (Before Story 1.4 / Epic 3 / Epic 5)**
    - **Google Gemini API Key:** Generate a key in Google AI Studio and paste it into `.env` as `GEMINI_API_KEY=...`.
    - **Voyage AI API Key:** Create an account/key in Voyage AI and paste it into `.env` as `VOYAGE_API_KEY=...`.
@@ -27,7 +27,7 @@ Before or alongside the coding stories, these steps must be performed by you:
    - Once the Voyage AI embedding model (e.g., `voyage-3` / `voyage-3-lite` / `voyage-multilingual-2`) and its exact output dimension (e.g., `1024` or `512`) are confirmed and sample chunks are inserted into `document_chunks`, create the Atlas Vector Search index on the `embedding` field (`cosine` similarity) via the Atlas UI or API.
 5. **Author & Review the Evaluation Set (Epic 7)**
    - Write/verify the 30 answerable questions (with exact section citations), 10 unanswerable questions, and 5 prompt-injection/off-instruction attempts.
-   - Perform manual faithfulness review and native-speaker quality rating on the Indian-language outputs.
+   - Perform manual faithfulness review and native-speaker quality rating on the **Hindi** outputs.
 
 ---
 
@@ -72,21 +72,21 @@ Before or alongside the coding stories, these steps must be performed by you:
 *As a researcher, I want official RTI and Consumer Protection texts and public guidance documents saved with provenance metadata so every answer cites accurate dates and permitted sources.*
 - **Tasks:**
   - [ ] T2.1.1: *(User Action)* Download official RTI Act and Consumer Protection Act PDFs from `indiacode.nic.in` and approved public government guidance pages into `data/raw/rti/` and `data/raw/consumer/`.
-  - [ ] T2.1.2: Create a provenance manifest (e.g., `data/raw/sources_manifest.json` or `.csv`) capturing `title`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `act_year`, and `language`.
+  - [ ] T2.1.2: Create provenance manifest `data/raw/sources_manifest.json` capturing `title`, `source_url`, `source_name`, `download_date`, `document_date`, `reuse_permission`, `act_year`, and `language`, plus implement manifest validation (`src/ingestion/manifest.py`).
 
-### Story 2.2 — PDF & Webpage Text Extraction
-*As a data engineer, I want clean, structured extraction of text, page numbers, and legal sections into `data/processed/` JSON files for reproducibility.*
+### Story 2.2 — PDF & Webpage Text Extraction & Section Parsing
+*As a data engineer, I want clean, structured in-memory extraction of text, page numbers, and legal sections into validated `LegalDocument` and `LegalSection` objects for Direct-to-Atlas ingestion.*
 - **Tasks:**
-  - [ ] T2.2.1: Build PDF extraction module in `src/ingestion/` using `pypdf` to extract text per page while handling headers/footers and whitespace cleanup.
-  - [ ] T2.2.2: Build webpage extraction module in `src/ingestion/` using `requests` and `beautifulsoup4` for public guidance pages.
-  - [ ] T2.2.3: Build section parser to detect statutory section boundaries (`Section 1`, `Section 6`, etc.) and construct `LegalDocument` and `LegalSection` objects.
-  - [ ] T2.2.4: Save reproducible structured JSON outputs under `data/processed/rti/` and `data/processed/consumer/`.
+  - [ ] T2.2.1: Build PDF extraction module (`src/ingestion/pdf_extractor.py`) using `pypdf` to extract text per page while handling headers/footers and whitespace cleanup.
+  - [ ] T2.2.2: Build webpage extraction module (`src/ingestion/web_extractor.py`) using `requests` and `beautifulsoup4` for public guidance pages.
+  - [ ] T2.2.3: Build section parser (`src/ingestion/section_parser.py`) to detect statutory section boundaries (`Section 1`, `Section 6`, etc.) and construct `LegalDocument` and `LegalSection` objects.
+  - [ ] T2.2.4: Build in-memory extraction orchestrator (`src/ingestion/extractor.py`) returning validated `LegalDocument` and `LegalSection` objects directly to the ingestion pipeline (skipping intermediate `data/processed/` JSON files on disk).
 
-### Story 2.3 — Document Exploration & MongoDB Ingestion
-*As a developer, I want to inspect extracted documents and load `legal_documents` and `legal_sections` into MongoDB Atlas.*
+### Story 2.3 — MongoDB Atlas Ingestion & Document Exploration
+*As a developer, I want to upsert extracted `legal_documents` and `legal_sections` directly into MongoDB Atlas and inspect them in `notebooks/01_document_exploration.ipynb`.*
 - **Tasks:**
-  - [ ] T2.3.1: Populate `notebooks/01_document_exploration.ipynb` to inspect page counts, section detection accuracy, fees/deadlines/years, and any OCR/formatting anomalies.
-  - [ ] T2.3.2: Write an ingestion script to upsert `LegalDocument` and `LegalSection` records into MongoDB Atlas (`legal_documents`, `legal_sections`) using `document_id` and `section_id` without duplicates.
+  - [ ] T2.3.1: Write an idempotent Direct-to-Atlas ingestion script (`src/ingestion/ingest.py`) to upsert `LegalDocument` and `LegalSection` records into MongoDB Atlas (`legal_documents`, `legal_sections`) using `document_id` and `section_id` without duplicates (with `--dry-run` preview support).
+  - [ ] T2.3.2: Populate `notebooks/01_document_exploration.ipynb` querying MongoDB Atlas directly to inspect page counts, section detection accuracy, fees/deadlines/years, and any OCR/formatting anomalies.
 
 ---
 
@@ -116,11 +116,11 @@ Before or alongside the coding stories, these steps must be performed by you:
   - [ ] T3.4.2: Implement `src/embeddings/` batch embedding client using `voyageai` with retry/rate-limit handling.
   - [ ] T3.4.3: Populate `DocumentChunk.embedding` and store chunks in MongoDB collection `document_chunks`.
 
-### Story 3.5 — Indian-Language Embedding Validation
-*As a researcher, I want to verify the embedding model's multilingual retrieval quality before locking it in.*
+### Story 3.5 — Hindi Embedding Validation
+*As a researcher, I want to verify the embedding model's Hindi-to-English cross-lingual retrieval quality before locking it in.*
 - **Tasks:**
-  - [ ] T3.5.1: Write 10 test queries in the chosen Indian language covering RTI and Consumer Protection topics.
-  - [ ] T3.5.2: Verify cross-lingual/in-language cosine similarity retrieval in `notebooks/03_embedding_retrieval.ipynb` and confirm the model retrieves relevant passages before proceeding.
+  - [ ] T3.5.1: Write 10 test queries in **Hindi** covering RTI and Consumer Protection topics.
+  - [ ] T3.5.2: Verify Hindi-to-English cross-lingual (and in-language) cosine similarity retrieval in `notebooks/03_embedding_retrieval.ipynb` and confirm the model retrieves relevant passages before proceeding.
 
 ---
 
@@ -154,7 +154,7 @@ Before or alongside the coding stories, these steps must be performed by you:
 - **Tasks:**
   - [ ] T5.1.1: Build Gemini client and prompt templates in `src/llm/` using `google-genai`.
   - [ ] T5.1.2: Enforce answer layout: numbered steps (what to write, where to send, authority reply timeline, escalation/next step if no reply), quoted/shown source passage, document date, cited `"Section N"`, and closing line `"This is general information, not legal advice"`.
-  - [ ] T5.1.3: Support generating answers in either English or the chosen Indian language based on user selection.
+  - [ ] T5.1.3: Support generating answers in either **English** or **Hindi** based on user selection.
 
 ### Story 5.2 — Guardrails, Refusals & Responsible Use
 *As a product owner, I want strict safety and accuracy guardrails so the bot never fabricates fees/deadlines or gives legal advice on dispute outcomes.*
@@ -170,7 +170,7 @@ Before or alongside the coding stories, these steps must be performed by you:
 ### Story 6.1 — Bilingual Gradio Chat Interface
 *As a citizen user, I want an accessible web chat interface with a language toggle and visible source passages so I can trust and verify every answer.*
 - **Tasks:**
-  - [ ] T6.1.1: Implement `app/app.py` using `gradio` with a chat window, English / Indian-language toggle, and clear disclaimer banner.
+  - [ ] T6.1.1: Implement `app/app.py` using `gradio` with a chat window, **English / Hindi** toggle, and clear disclaimer banner.
   - [ ] T6.1.2: Display the cited `"Section N"`, document title, document date, and retrieved source passage alongside each reply.
   - [ ] T6.1.3: Wire end-to-end query flow (Config -> Retrieval + Threshold -> Gemini Generation -> UI).
 
@@ -196,7 +196,7 @@ Before or alongside the coding stories, these steps must be performed by you:
 - **Tasks:**
   - [ ] T7.2.1: Implement `notebooks/04_evaluation.ipynb` computing **Hit Rate@3** and **Mean Reciprocal Rank (MRR)** using `pandas`, `numpy`, `scikit-learn`, and `matplotlib`.
   - [ ] T7.2.2: Measure **Correct Refusal Rate** out of 10 unanswerable questions and pass rate on the 5 adversarial attempts.
-  - [ ] T7.2.3: Record **Faithfulness** audit (every claim and number verified in the cited passage) and **Native-Speaker Rating** for Indian-language answers.
+  - [ ] T7.2.3: Record **Faithfulness** audit (every claim and number verified in the cited passage) and **Native-Speaker Rating** for **Hindi** answers.
 
 ### Story 7.3 — Model Card & Final `README.md` Update
 *As a maintainer, I want `models/model_card.md` and `README.md` to accurately reflect the finished system, metrics, and limitations.*
