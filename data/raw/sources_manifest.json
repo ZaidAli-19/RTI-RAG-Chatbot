@@ -1,0 +1,32 @@
+[
+  {
+    "document_id": "rti_act_2005",
+    "category": "rti",
+    "title": "Right to Information Act, 2005",
+    "document_type": "act",
+    "act_year": 2005,
+    "source_url": "https://www.indiacode.nic.in",
+    "source_name": "India Code (Ministry of Law and Justice, Govt. of India)",
+    "download_date": "2026-12-19",
+    "document_date": "2025-11-18",
+    "reuse_permission": "Public statutory text — Government of India",
+    "language": "en",
+    "source_format": "pdf",
+    "local_path": "rti/RTI Act 2005.pdf"
+  },
+  {
+    "document_id": "consumer_protection_act_2019",
+    "category": "consumer",
+    "title": "Consumer Protection Act, 2019",
+    "document_type": "act",
+    "act_year": 2019,
+    "source_url": "https://www.indiacode.nic.in",
+    "source_name": "India Code (Ministry of Law and Justice, Govt. of India)",
+    "download_date": "2026-12-19",
+    "document_date": "2026-09-01",
+    "reuse_permission": "Public statutory text — Government of India",
+    "language": "en",
+    "source_format": "pdf",
+    "local_path": "consumer/Consumer Protection Act 2019.pdf"
+  }
+]

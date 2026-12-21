@@ -9,12 +9,14 @@
   - `src/config.py`
   - `src/models/` (`dataclasses`: `LegalDocument`, `LegalSection`, `DocumentChunk`, `_validation.py`)
   - `src/database/mongodb_client.py` (collections: `legal_documents`, `legal_sections`, `document_chunks`)
-- **Epic 2 (Document Collection & Ingestion Pipeline):** **Specs Created & Approved for Direct-to-Atlas; Implementation Not Started Yet.**
-  - Story specs:
-    - `docs/epics/epic_2_document_ingestion/story_2_1_source_acquisition_and_provenance.md`
+- **Epic 2 (Document Collection & Ingestion Pipeline):** **In Progress (Story 2.1 Completed; Stories 2.2–2.3 Not Started Yet).**
+  - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified (10/10 unit tests passing; `load_sources_manifest(verify_files=True)` passes against both PDFs in `data/raw/`).
+    - `rti_act_2005` → `data/raw/rti/RTI Act 2005.pdf` (`document_date`: `2025-11-18`)
+    - `consumer_protection_act_2019` → `data/raw/consumer/Consumer Protection Act 2019.pdf` (`document_date`: `2026-09-01`)
+  - Remaining story specs:
     - `docs/epics/epic_2_document_ingestion/story_2_2_pdf_and_webpage_extraction.md`
     - `docs/epics/epic_2_document_ingestion/story_2_3_document_exploration_and_mongodb_ingestion.md`
-  - **Next Blocking / Action Item:** User to download official RTI Act (2005) and Consumer Protection Act (2019) PDFs from `indiacode.nic.in` into `data/raw/rti/` and `data/raw/consumer/` (or confirm starting Story 2.1 code `src/ingestion/manifest.py` + unit tests first while downloading PDFs).
+  - **Next Action:** Implement Story 2.2 (`src/ingestion/` in-memory PDF extraction & section parsing following `data/EXTRACTION_AND_SECTIONING_PLAN.md`).
 
 ---
 
