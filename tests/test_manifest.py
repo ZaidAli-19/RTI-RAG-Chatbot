@@ -58,7 +58,7 @@ class ManifestTests(unittest.TestCase):
             "SourceEntry",
             "load_sources_manifest",
         }
-        self.assertEqual(set(ingestion_pkg.__all__), expected)
+        self.assertTrue(expected.issubset(set(ingestion_pkg.__all__)))
         for name in expected:
             self.assertIs(getattr(ingestion_pkg, name), getattr(manifest_mod, name))
 

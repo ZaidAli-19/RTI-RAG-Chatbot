@@ -9,14 +9,16 @@
   - `src/config.py`
   - `src/models/` (`dataclasses`: `LegalDocument`, `LegalSection`, `DocumentChunk`, `_validation.py`)
   - `src/database/mongodb_client.py` (collections: `legal_documents`, `legal_sections`, `document_chunks`)
-- **Epic 2 (Document Collection & Ingestion Pipeline):** **In Progress (Story 2.1 Completed; Stories 2.2–2.3 Not Started Yet).**
-  - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified (10/10 unit tests passing; `load_sources_manifest(verify_files=True)` passes against both PDFs in `data/raw/`).
+- **Epic 2 (Document Collection & Ingestion Pipeline):** **In Progress (Stories 2.1–2.2 Completed; Story 2.3 Not Started Yet).**
+  - **Story 2.1 (`src/ingestion/manifest.py`, `src/ingestion/__init__.py`, `data/raw/sources_manifest.json`, `tests/test_manifest.py`):** Completed & verified.
     - `rti_act_2005` → `data/raw/rti/RTI Act 2005.pdf` (`document_date`: `2025-11-18`)
     - `consumer_protection_act_2019` → `data/raw/consumer/Consumer Protection Act 2019.pdf` (`document_date`: `2026-09-01`)
-  - Remaining story specs:
-    - `docs/epics/epic_2_document_ingestion/story_2_2_pdf_and_webpage_extraction.md`
+  - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `web_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; 23/23 ingestion tests passing).
+    - `rti_act_2005`: 25 pages → **33 `LegalSection`s** (`Section 1`–`Section 31` + `First Schedule` + `Second Schedule`).
+    - `consumer_protection_act_2019`: 42 pages → **107 `LegalSection`s** (`Section 1`–`Section 107`, including all 8 wrapped multi-line titles).
+  - Remaining story spec:
     - `docs/epics/epic_2_document_ingestion/story_2_3_document_exploration_and_mongodb_ingestion.md`
-  - **Next Action:** Implement Story 2.2 (`src/ingestion/` in-memory PDF extraction & section parsing following `data/EXTRACTION_AND_SECTIONING_PLAN.md`).
+  - **Next Action:** Implement Story 2.3 (`src/ingestion/ingest.py` CLI with `--dry-run` + idempotent MongoDB Atlas upserts + `notebooks/01_document_exploration.ipynb`).
 
 ---
 
