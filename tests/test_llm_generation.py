@@ -22,10 +22,13 @@ from src.llm import (
     NOT_FOUND_MESSAGE,
     build_system_instruction,
     build_user_prompt,
+    format_citation_date,
     format_context_block,
     format_history_block,
+    format_page_range,
     format_section_label,
     resolve_gemini_model,
+    strip_disclaimer_occurrences,
 )
 from src.retrieval.models import RetrievalResponse, RetrievedChunk
 
@@ -467,8 +470,14 @@ class AnswerGeneratorTests(unittest.TestCase):
             result.source_passages,
             [chunk_1.content, chunk_1b.content, chunk_2.content],
         )
-        self.assertIn("Section 6, Right to Information Act, 2005 (dated 2025-11-18, p. 5)", result.answer)
-        self.assertIn("Section 7, Right to Information Act, 2005 (dated 2025-11-18, p. 8)", result.answer)
+        self.assertIn(
+            "Section 6, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 5)",
+            result.answer,
+        )
+        self.assertIn(
+            "Section 7, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 8)",
+            result.answer,
+        )
         self.assertEqual(
             result.answer.lower().count(MANDATORY_DISCLAIMER.lower()),
             1,
@@ -529,6 +538,146 @@ class AnswerGeneratorTests(unittest.TestCase):
         user_prompt = mock_gemini.generate.call_args[0][1]
         self.assertIn("<conversation_history>", user_prompt)
         self.assertIn("Submit to CPIO under Section 6.", user_prompt)
+
+    def test_citation_relevance_filtering_and_top_chunk_fallback(self) -> None:
+        chunks = [
+            _make_chunk(chunk_id="c6", section_number="6", page_number=5, content="File request."),
+            _make_chunk(chunk_id="c7", section_number="7", page_number=8, content="Thirty days."),
+            _make_chunk(chunk_id="c19", section_number="19", page_number=12, content="First appeal."),
+            _make_chunk(chunk_id="c20", section_number="20", page_number=14, content="Penalties."),
+        ]
+        mock_gemini = MagicMock()
+        mock_gemini.model = "gemini-3.5-flash-lite"
+        mock_gemini.generate.return_value = (
+            "1. File under Section 6(1).\n2. Wait thirty days under Section 7."
+        )
+        generator = AnswerGenerator(gemini_client=mock_gemini)
+        resp = RetrievalResponse(
+            query="How do I file RTI?",
+            results=chunks,
+            max_score=0.85,
+            threshold=0.40,
+            is_refused=False,
+        )
+        filtered = generator.generate(resp, language="en")
+        self.assertEqual(
+            [c.section_number for c in filtered.citations],
+            ["Section 6", "Section 7"],
+        )
+        self.assertEqual(len(filtered.source_passages), 2)
+        self.assertEqual(len(filtered.passage_labels), 2)
+
+        # No explicit section mention -> safe fallback retains top-ranked chunk.
+        mock_gemini.generate.return_value = "1. Submit your written request to the CPIO."
+        fallback = generator.generate(resp, language="en")
+        self.assertEqual([c.section_number for c in fallback.citations], ["Section 6"])
+        self.assertEqual(len(fallback.source_passages), 1)
+
+    def test_merges_multipage_subchunks_and_formats_act_year_and_missing_date(self) -> None:
+        cpa_date = datetime(2026, 9, 1, tzinfo=timezone.utc)
+        chunk_p3 = RetrievedChunk(
+            chunk_id="cpa_2_p3",
+            document_id="cpa_2019",
+            section_id="cpa_2019_sec_2",
+            content="Definition part one on page 3.",
+            chunk_index=0,
+            page_number=3,
+            language="en",
+            chunking_strategy="section_based",
+            score=0.88,
+            document_title="Consumer Protection Act, 2019",
+            document_date=cpa_date,
+            act_year=2019,
+            source_url="https://www.indiacode.nic.in/handle/123456789/15256",
+            section_number="2",
+            section_title="Definitions",
+        )
+        chunk_p4 = RetrievedChunk(
+            chunk_id="cpa_2_p4",
+            document_id="cpa_2019",
+            section_id="cpa_2019_sec_2",
+            content="Definition part two on page 4.",
+            chunk_index=1,
+            page_number=4,
+            language="en",
+            chunking_strategy="section_based",
+            score=0.84,
+            document_title="Consumer Protection Act, 2019",
+            document_date=cpa_date,
+            act_year=2019,
+            source_url="https://www.indiacode.nic.in/handle/123456789/15256",
+            section_number="Section 2",
+            section_title="Definitions",
+        )
+        mock_gemini = MagicMock()
+        mock_gemini.model = "gemini-3.5-flash-lite"
+        mock_gemini.generate.return_value = "1. See definitions under Section 2."
+        generator = AnswerGenerator(gemini_client=mock_gemini)
+        resp = RetrievalResponse(
+            query="What is a consumer?",
+            results=[chunk_p3, chunk_p4],
+            max_score=0.88,
+            threshold=0.40,
+            is_refused=False,
+        )
+        result = generator.generate(resp, language="en")
+        self.assertEqual(len(result.citations), 1)
+        self.assertEqual(result.citations[0].page_numbers, [3, 4])
+        self.assertEqual(result.citations[0].formatted_pages, "pp. 3\u20134")
+        self.assertIn("snapshot 2026-09-01 (Act year: 2019)", result.citations[0].format_line())
+        self.assertEqual(len(result.source_passages), 2)
+        self.assertEqual(len(result.passage_labels), 2)
+        self.assertIn("p. 3", result.passage_labels[0])
+        self.assertIn("p. 4", result.passage_labels[1])
+
+        self.assertEqual(format_page_range([3, 4, 5, 8]), "pp. 3\u20135, 8")
+        self.assertEqual(format_citation_date(None), "Date not available")
+        self.assertIn(
+            "Date not available",
+            CitationInfo(
+                document_title="Test Act",
+                source_url="https://example.com",
+                document_date=None,
+            ).format_line(),
+        )
+
+    def test_strips_markdown_wrapped_and_midbody_duplicate_disclaimers(self) -> None:
+        chunk = _make_chunk()
+        resp = RetrievalResponse(
+            query="How to file RTI?",
+            results=[chunk],
+            max_score=0.8,
+            threshold=0.4,
+            is_refused=False,
+        )
+        mock_gemini = MagicMock()
+        mock_gemini.model = "gemini-3.5-flash-lite"
+        mock_gemini.generate.return_value = (
+            f"*{MANDATORY_DISCLAIMER}.*\n\n"
+            "1. Submit under Section 6.\n\n"
+            f"**{MANDATORY_DISCLAIMER}.**"
+        )
+        en_res = AnswerGenerator(gemini_client=mock_gemini).generate(resp, language="en")
+        self.assertEqual(en_res.answer.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+        self.assertTrue(en_res.answer.endswith(MANDATORY_DISCLAIMER))
+        self.assertNotIn(f"*{MANDATORY_DISCLAIMER}", en_res.answer)
+
+        mock_gemini.generate.return_value = (
+            f"1. Section 6 के अंतर्गत आवेदन दें।\n\n"
+            f"*{HINDI_DISCLAIMER_NOTE}*\n\n"
+            f"{MANDATORY_DISCLAIMER}\n\n"
+            "2. एक प्रति सुरक्षित रखें।"
+        )
+        hi_res = AnswerGenerator(gemini_client=mock_gemini).generate(resp, language="hi")
+        self.assertEqual(hi_res.answer.count(HINDI_DISCLAIMER_NOTE), 1)
+        self.assertEqual(hi_res.answer.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+        self.assertTrue(
+            hi_res.answer.endswith(f"{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}")
+        )
+        self.assertNotIn(
+            f"*{MANDATORY_DISCLAIMER}*",
+            strip_disclaimer_occurrences(f"Text\n\n*{MANDATORY_DISCLAIMER}*"),
+        )
 
     def test_rejects_invalid_language(self) -> None:
         generator = AnswerGenerator(gemini_client=MagicMock())

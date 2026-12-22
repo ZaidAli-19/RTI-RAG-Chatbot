@@ -127,10 +127,14 @@ def format_context_block(chunks: Sequence[RetrievedChunk]) -> str:
         section_title = chunk.section_title or "Untitled"
         doc_date = format_document_date(chunk.document_date)
         page_label = str(chunk.page_number) if chunk.page_number is not None else "N/A"
-        lines.extend(
+        header_lines = [
+            f'<passage index="{idx}">',
+            f"document_title: {chunk.document_title}",
+        ]
+        if chunk.act_year is not None:
+            header_lines.append(f"act_year: {chunk.act_year}")
+        header_lines.extend(
             [
-                f'<passage index="{idx}">',
-                f"document_title: {chunk.document_title}",
                 f"document_date: {doc_date}",
                 f"section_number: {section_label}",
                 f"section_title: {section_title}",
@@ -141,6 +145,7 @@ def format_context_block(chunks: Sequence[RetrievedChunk]) -> str:
                 "</passage>",
             ]
         )
+        lines.extend(header_lines)
     lines.append("</source_passages>")
     return "\n".join(lines)
 

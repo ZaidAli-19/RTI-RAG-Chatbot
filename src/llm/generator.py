@@ -29,24 +29,102 @@ from src.llm.models import (
     NOT_FOUND_MESSAGE,
     REFUSAL_REASON_INSUFFICIENT_CONTEXT,
     REFUSAL_REASON_LOW_SIMILARITY,
+    format_citation_date,
+    format_section_label,
     validate_language,
 )
 from src.llm.prompts import build_system_instruction, build_user_prompt
 from src.retrieval.models import RetrievalResponse, RetrievedChunk
 
-_TRAILING_DISCLAIMER_RE = re.compile(
-    r"(?:\s*[-*—]?\s*" + re.escape(MANDATORY_DISCLAIMER) + r"\.?\s*)+$",
+_DEVANAGARI_TO_ASCII_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+# Inline statutory references used for deterministic citation relevance filtering.
+_SECTION_MENTION_RE = re.compile(
+    r"\b(?:Section|Sec\.?|Rule|Regulation)\s+(\d+[A-Za-z]?(?:-\d+)?)(?:\s*\([^)]+\))?",
     re.IGNORECASE,
 )
-_TRAILING_HINDI_DISCLAIMER_RE = re.compile(
-    r"(?:\s*[-*—]?\s*" + re.escape(HINDI_DISCLAIMER_NOTE) + r"\s*)+$"
+_HINDI_SECTION_MENTION_RE = re.compile(
+    r"(?:^|[\s,?.!।;:'\"()\[\]-])(धारा|नियम)\s+([0-9०-९]+[A-Za-z]?)(?:\s*\([^)]+\))?"
 )
+_SCHEDULE_MENTION_RE = re.compile(r"\b(Schedule[\s-]*[IVX0-9]+)\b", re.IGNORECASE)
+
+# Markdown-aware disclaimer matching (plain, *italic*, _italic_, **bold**, __bold__).
+_EN_DISCLAIMER_INLINE_RE = re.compile(
+    r"(?:^|\n|\s)(?:[-*—]\s*)?(?:[*_]{1,2}\s*)?"
+    + re.escape(MANDATORY_DISCLAIMER)
+    + r"\.?(?:\s*[*_]{1,2})?(?=$|\n|\s|[.;।])",
+    re.IGNORECASE,
+)
+_HI_DISCLAIMER_INLINE_RE = re.compile(
+    r"(?:^|\n|\s)(?:[-*—]\s*)?(?:[*_]{1,2}\s*)?"
+    + re.escape(HINDI_DISCLAIMER_NOTE)
+    + r"(?:\s*[*_]{1,2})?(?=$|\n|\s)"
+)
+
+
+def _normalize_ref_key(label: Optional[str]) -> Optional[str]:
+    """Normalize a statutory label (e.g., `'Section 6(1)'` -> `'section 6'`)."""
+    formatted = format_section_label(label)
+    if formatted is None:
+        return None
+    normalized = formatted.translate(_DEVANAGARI_TO_ASCII_DIGITS).strip().lower()
+    # Strip trailing subsection clause like "(1)" or "(a)" for matching.
+    normalized = re.sub(r"\s*\([^)]*\).*$", "", normalized).strip()
+    # Normalize "Schedule I" / "Schedule-I" to "schedule-i".
+    if normalized.startswith("schedule"):
+        normalized = re.sub(r"^schedule[\s-]+", "schedule-", normalized)
+    return normalized or None
+
+
+def _extract_referenced_sections(text: str) -> set[str]:
+    """Extract normalized section/rule/schedule keys referenced in `text`."""
+    refs: set[str] = set()
+    if not text:
+        return refs
+
+    for match in _SECTION_MENTION_RE.finditer(text):
+        prefix = match.group(0).split()[0].lower().rstrip(".")
+        kind = "rule" if prefix == "rule" else ("regulation" if prefix == "regulation" else "section")
+        num = match.group(1).lower()
+        refs.add(f"{kind} {num}")
+
+    for match in _HINDI_SECTION_MENTION_RE.finditer(text):
+        word = match.group(1)
+        kind = "rule" if word == "नियम" else "section"
+        num = match.group(2).translate(_DEVANAGARI_TO_ASCII_DIGITS).lower()
+        refs.add(f"{kind} {num}")
+
+    for match in _SCHEDULE_MENTION_RE.finditer(text):
+        sched = re.sub(r"^schedule[\s-]+", "schedule-", match.group(1).lower())
+        refs.add(sched)
+
+    return refs
+
+
+def _select_relevant_chunks(
+    chunks: Sequence[RetrievedChunk],
+    answer_text: str,
+) -> list[RetrievedChunk]:
+    """Keep chunks whose section is cited in `answer_text`; fallback to top chunk."""
+    if not chunks:
+        return []
+    referenced = _extract_referenced_sections(answer_text)
+    if not referenced:
+        return [chunks[0]]
+
+    matched: list[RetrievedChunk] = []
+    for chunk in chunks:
+        key = _normalize_ref_key(chunk.section_number)
+        if key is not None and key in referenced:
+            matched.append(chunk)
+
+    return matched if matched else [chunks[0]]
 
 
 def _extract_citations(chunks: Sequence[RetrievedChunk]) -> list[CitationInfo]:
-    """Build deduplicated `CitationInfo` objects directly from retrieved metadata."""
+    """Build deduplicated, page-merged `CitationInfo` objects from chunk metadata."""
     citations: list[CitationInfo] = []
-    seen: set[tuple[str, Optional[str], Optional[str], Optional[int], str]] = set()
+    by_key: dict[tuple[str, Optional[str], Optional[str], str], CitationInfo] = {}
     for chunk in chunks:
         citation = CitationInfo(
             document_title=chunk.document_title,
@@ -55,34 +133,74 @@ def _extract_citations(chunks: Sequence[RetrievedChunk]) -> list[CitationInfo]:
             section_number=chunk.section_number,
             section_title=chunk.section_title,
             page_number=chunk.page_number,
+            act_year=chunk.act_year,
         )
         key = citation.dedup_key()
-        if key not in seen:
-            seen.add(key)
+        existing = by_key.get(key)
+        if existing is None:
+            by_key[key] = citation
             citations.append(citation)
+        else:
+            if citation.page_numbers:
+                merged = sorted(set(existing.page_numbers) | set(citation.page_numbers))
+                existing.page_numbers = merged
+                if existing.page_number is None:
+                    existing.page_number = merged[0]
+            if existing.act_year is None and citation.act_year is not None:
+                existing.act_year = citation.act_year
+            if existing.section_title is None and citation.section_title is not None:
+                existing.section_title = citation.section_title
     return citations
+
+
+def _extract_passages_and_labels(
+    chunks: Sequence[RetrievedChunk],
+    *,
+    language: str = "en",
+) -> tuple[list[str], list[str]]:
+    """Extract deduplicated verbatim passages paired with exact source labels."""
+    passages: list[str] = []
+    labels: list[str] = []
+    seen: set[str] = set()
+    for chunk in chunks:
+        if chunk.content in seen:
+            continue
+        seen.add(chunk.content)
+        passages.append(chunk.content)
+        section_label = format_section_label(chunk.section_number)
+        meta_bits = [bit for bit in (section_label, chunk.document_title) if bit]
+        date_str = format_citation_date(
+            chunk.document_date, chunk.act_year, language=language
+        )
+        details = [date_str]
+        if chunk.page_number is not None:
+            details.append(f"p. {chunk.page_number}")
+        labels.append(f"{', '.join(meta_bits)} ({', '.join(details)})")
+    return passages, labels
 
 
 def _extract_source_passages(chunks: Sequence[RetrievedChunk]) -> list[str]:
     """Extract deduplicated verbatim passage strings while preserving rank order."""
-    passages: list[str] = []
-    seen: set[str] = set()
-    for chunk in chunks:
-        if chunk.content not in seen:
-            seen.add(chunk.content)
-            passages.append(chunk.content)
+    passages, _ = _extract_passages_and_labels(chunks)
     return passages
 
 
-def _strip_trailing_disclaimers(text: str) -> str:
-    """Remove trailing mandatory disclaimer lines before re-appending canonically."""
-    cleaned = text.strip()
+def strip_disclaimer_occurrences(text: str) -> str:
+    """Remove plain or Markdown-wrapped mandatory disclaimers anywhere in `text`."""
+    cleaned = text
     while True:
-        updated = _TRAILING_DISCLAIMER_RE.sub("", cleaned).strip()
-        updated = _TRAILING_HINDI_DISCLAIMER_RE.sub("", updated).strip()
+        updated = _EN_DISCLAIMER_INLINE_RE.sub("", cleaned)
+        updated = _HI_DISCLAIMER_INLINE_RE.sub("", updated)
+        updated = re.sub(r"[ \t]+\n", "\n", updated)
+        updated = re.sub(r"\n{3,}", "\n\n", updated).strip()
         if updated == cleaned:
             return cleaned
         cleaned = updated
+
+
+def _strip_trailing_disclaimers(text: str) -> str:
+    """Remove mandatory disclaimers before re-appending canonically at the end."""
+    return strip_disclaimer_occurrences(text)
 
 
 def _build_sources_block(citations: Sequence[CitationInfo], language: str) -> str:
@@ -90,7 +208,9 @@ def _build_sources_block(citations: Sequence[CitationInfo], language: str) -> st
     if not citations:
         return ""
     header = "स्रोत / Sources:" if language == "hi" else "Sources:"
-    lines = [header] + [f"- {citation.format_line()}" for citation in citations]
+    lines = [header] + [
+        f"- {citation.format_line(language=language)}" for citation in citations
+    ]
     return "\n".join(lines)
 
 
@@ -102,7 +222,7 @@ def _finalize_answer_text(
     warning_note: Optional[str] = None,
 ) -> str:
     """Ensure cited sources, optional guardrail warning, and disclaimer appear cleanly once."""
-    body = _strip_trailing_disclaimers(raw_text)
+    body = strip_disclaimer_occurrences(raw_text)
     parts: list[str] = [body] if body else []
 
     if citations:
@@ -115,19 +235,8 @@ def _finalize_answer_text(
         parts.append(warning_note)
 
     if language == "hi":
-        if HINDI_DISCLAIMER_NOTE not in body:
-            parts.append(HINDI_DISCLAIMER_NOTE)
+        parts.append(HINDI_DISCLAIMER_NOTE)
 
-    # Also ensure the mandatory English disclaimer is not duplicated if it appeared mid-text.
-    if MANDATORY_DISCLAIMER.lower() in body.lower():
-        if parts:
-            parts[0] = re.sub(
-                re.escape(MANDATORY_DISCLAIMER) + r"\.?",
-                "",
-                parts[0],
-                flags=re.IGNORECASE,
-            ).strip()
-            parts = [p for p in parts if p]
     parts.append(MANDATORY_DISCLAIMER)
     return "\n\n".join(parts)
 
@@ -290,8 +399,6 @@ class AnswerGenerator:
         sanitized_history = normalize_conversation_history(history)
 
         chunks = retrieval_response.results
-        citations = _extract_citations(chunks)
-        source_passages = _extract_source_passages(chunks)
 
         system_instruction = build_system_instruction(resolved_language)
         user_prompt = build_user_prompt(
@@ -314,6 +421,13 @@ class AnswerGenerator:
             return _build_insufficient_context_answer(
                 retrieval_response.query, resolved_language, model=model_name
             )
+
+        # Keep citations/passages aligned with referenced sections (top-chunk fallback).
+        relevant_chunks = _select_relevant_chunks(chunks, raw_text)
+        citations = _extract_citations(relevant_chunks)
+        source_passages, passage_labels = _extract_passages_and_labels(
+            relevant_chunks, language=resolved_language
+        )
 
         # Post-LLM numeric faithfulness check (transparent warning policy).
         numeric_check = verify_grounded_numbers(raw_text, chunks)
@@ -338,6 +452,7 @@ class AnswerGenerator:
             language=resolved_language,
             citations=citations,
             source_passages=source_passages,
+            passage_labels=passage_labels,
             is_refused=False,
             disclaimer=MANDATORY_DISCLAIMER,
             model=model_name,

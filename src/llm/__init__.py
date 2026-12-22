@@ -8,7 +8,7 @@ from src.llm.gemini_client import (
     GeminiGenerationError,
     resolve_gemini_model,
 )
-from src.llm.generator import AnswerGenerator
+from src.llm.generator import AnswerGenerator, strip_disclaimer_occurrences
 from src.llm.history import (
     ALLOWED_HISTORY_ROLES,
     DEFAULT_MAX_HISTORY_CHARS,
@@ -47,7 +47,9 @@ from src.llm.models import (
     REFUSAL_REASON_LOW_SIMILARITY,
     REFUSAL_REASON_PROMPT_INJECTION,
     SUPPORTED_LANGUAGES,
+    format_citation_date,
     format_document_date,
+    format_page_range,
     format_section_label,
     validate_language,
 )
@@ -115,9 +117,11 @@ __all__ = [
     "check_dispute_outcome_query",
     "check_prompt_injection",
     "extract_number_words",
+    "format_citation_date",
     "format_context_block",
     "format_document_date",
     "format_history_block",
+    "format_page_range",
     "format_section_label",
     "format_unverified_number_warning",
     "is_not_found_response",
@@ -126,6 +130,7 @@ __all__ = [
     "normalize_conversation_history",
     "normalize_numerals",
     "resolve_gemini_model",
+    "strip_disclaimer_occurrences",
     "validate_language",
     "verify_grounded_numbers",
 ]

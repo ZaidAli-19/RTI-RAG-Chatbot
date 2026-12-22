@@ -317,6 +317,65 @@ class FormattingAndGuardrailTests(unittest.TestCase):
         citations_md = format_citations_markdown(answer)
         self.assertNotIn("javascript:", citations_md)
 
+    def test_merged_citation_displays_act_year_snapshot_and_aligned_passage_labels(
+        self,
+    ) -> None:
+        citation = CitationInfo(
+            document_title="Consumer Protection Act, 2019",
+            source_url="https://www.indiacode.nic.in/handle/123456789/15256",
+            document_date=datetime(2026, 9, 1, tzinfo=timezone.utc),
+            act_year=2019,
+            section_number="2",
+            section_title="Definitions",
+            page_numbers=[3, 4],
+        )
+        answer = GeneratedAnswer(
+            answer=f"1. See Section 2.\n\n{MANDATORY_DISCLAIMER}",
+            language="en",
+            citations=[citation],
+            source_passages=["Part 1 text.", "Part 2 text."],
+            passage_labels=[
+                "Section 2, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 3)",
+                "Section 2, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 4)",
+            ],
+            is_refused=False,
+        )
+        citations_md = format_citations_markdown(answer)
+        passages_md = format_passages_markdown(answer)
+        self.assertIn("Snapshot Date: `2026-09-01` (Act Year: `2019`)", citations_md)
+        self.assertIn("Pages: 3\u20134", citations_md)
+        self.assertIn("Passage 1 — Section 2, Consumer Protection Act, 2019", passages_md)
+        self.assertIn("p. 3", passages_md)
+        self.assertIn("Passage 2 — Section 2, Consumer Protection Act, 2019", passages_md)
+        self.assertIn("p. 4", passages_md)
+
+    def test_assistant_message_deduplicates_wrapped_disclaimers_en_and_hi(self) -> None:
+        en_ans = _make_grounded_answer(
+            language="en",
+            answer_text=(
+                f"*{MANDATORY_DISCLAIMER}.*\n\n"
+                "1. File under Section 6.\n\n"
+                f"**{MANDATORY_DISCLAIMER}.**"
+            ),
+        )
+        en_msg = format_assistant_message(en_ans)
+        self.assertEqual(en_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+        self.assertTrue(en_msg.endswith(MANDATORY_DISCLAIMER))
+
+        hi_ans = _make_grounded_answer(
+            language="hi",
+            answer_text=(
+                f"1. Section 6 के तहत आवेदन करें।\n\n*{HINDI_DISCLAIMER_NOTE}*\n\n"
+                f"{MANDATORY_DISCLAIMER}\n\n{HINDI_DISCLAIMER_NOTE}"
+            ),
+        )
+        hi_msg = format_assistant_message(hi_ans)
+        self.assertEqual(hi_msg.count(HINDI_DISCLAIMER_NOTE), 1)
+        self.assertEqual(hi_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+        self.assertTrue(
+            hi_msg.endswith(f"{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}")
+        )
+
 
 class SafeErrorHandlingTests(unittest.TestCase):
     """Ensure secrets, URIs, API keys, and tracebacks never leak to UI output."""
@@ -359,6 +418,17 @@ class SafeErrorHandlingTests(unittest.TestCase):
         self.assertIn("MONGODB_URI", msg)
         self.assertIn("VOYAGE_API_KEY", msg)
         self.assertNotIn("super-secret", msg)
+        self.assertEqual(msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+
+        with patch.dict(
+            "os.environ",
+            {"MONGODB_URI": "", "VOYAGE_API_KEY": "", "GEMINI_API_KEY": "super-secret"},
+            clear=False,
+        ):
+            hi_msg = format_safe_error_message(ValueError("missing env"), "hi")
+        self.assertIn("MONGODB_URI", hi_msg)
+        self.assertEqual(hi_msg.count(HINDI_DISCLAIMER_NOTE), 1)
+        self.assertEqual(hi_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
 
 
 class GradioAppBuildTests(unittest.TestCase):

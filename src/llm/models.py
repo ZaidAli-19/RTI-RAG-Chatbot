@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from src.models._validation import (
     parse_datetime,
@@ -71,6 +71,53 @@ def format_document_date(document_date: Optional[datetime]) -> str:
     return document_date.date().isoformat()
 
 
+def format_citation_date(
+    document_date: Optional[datetime],
+    act_year: Optional[int] = None,
+    *,
+    language: str = "en",
+) -> str:
+    """Format document snapshot date distinctly from enactment/Act year."""
+    if document_date is None:
+        if act_year is not None:
+            return (
+                f"तिथि उपलब्ध नहीं (अधिनियम वर्ष: {act_year})"
+                if language == "hi"
+                else f"Date not available (Act year: {act_year})"
+            )
+        return "Date not available"
+
+    date_str = document_date.date().isoformat()
+    if act_year is not None and act_year != document_date.year:
+        if language == "hi":
+            return f"दस्तावेज़ तिथि {date_str} (अधिनियम वर्ष: {act_year})"
+        return f"snapshot {date_str} (Act year: {act_year})"
+
+    if language == "hi":
+        return f"दस्तावेज़ तिथि {date_str}"
+    return f"dated {date_str}"
+
+
+def format_page_range(page_numbers: Sequence[int]) -> Optional[str]:
+    """Consolidate unique sorted page numbers into `'p. 3'` or `'pp. 3–4, 7'`."""
+    unique = sorted({int(p) for p in page_numbers if isinstance(p, int) and p >= 1})
+    if not unique:
+        return None
+    if len(unique) == 1:
+        return f"p. {unique[0]}"
+
+    ranges: list[str] = []
+    start = prev = unique[0]
+    for num in unique[1:]:
+        if num == prev + 1:
+            prev = num
+            continue
+        ranges.append(f"{start}\u2013{prev}" if start != prev else str(start))
+        start = prev = num
+    ranges.append(f"{start}\u2013{prev}" if start != prev else str(start))
+    return f"pp. {', '.join(ranges)}"
+
+
 @dataclass
 class CitationInfo:
     """Structured statutory citation metadata derived from a retrieved chunk."""
@@ -81,6 +128,8 @@ class CitationInfo:
     section_number: Optional[str] = None
     section_title: Optional[str] = None
     page_number: Optional[int] = None
+    act_year: Optional[int] = None
+    page_numbers: list[int] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.document_title = require_non_empty_str(
@@ -97,6 +146,21 @@ class CitationInfo:
         self.page_number = validate_optional_int(
             self.page_number, "page_number", min_value=1
         )
+        self.act_year = validate_optional_int(
+            self.act_year, "act_year", min_value=1800, max_value=2100
+        )
+
+        normalized_pages: list[int] = []
+        if self.page_numbers:
+            for item in self.page_numbers:
+                validated = validate_optional_int(item, "page_numbers item", min_value=1)
+                if validated is not None:
+                    normalized_pages.append(validated)
+        if self.page_number is not None:
+            normalized_pages.append(self.page_number)
+        self.page_numbers = sorted(set(normalized_pages))
+        if self.page_number is None and self.page_numbers:
+            self.page_number = self.page_numbers[0]
 
     @property
     def formatted_section(self) -> Optional[str]:
@@ -108,8 +172,13 @@ class CitationInfo:
         """Return `YYYY-MM-DD` or `'Date not available'`."""
         return format_document_date(self.document_date)
 
-    def dedup_key(self) -> tuple[str, Optional[str], Optional[str], Optional[int], str]:
-        """Return a stable key used to deduplicate identical citations."""
+    @property
+    def formatted_pages(self) -> Optional[str]:
+        """Return consolidated page string (`'p. 3'` or `'pp. 3–4'`)."""
+        return format_page_range(self.page_numbers)
+
+    def dedup_key(self) -> tuple[str, Optional[str], Optional[str], str]:
+        """Return a stable key grouping the same section across multiple pages."""
         date_key = (
             self.document_date.date().isoformat()
             if self.document_date is not None
@@ -119,19 +188,25 @@ class CitationInfo:
             self.document_title,
             self.section_number,
             date_key,
-            self.page_number,
             self.source_url,
         )
 
-    def format_line(self) -> str:
+    def format_line(self, *, language: str = "en") -> str:
         """Format this citation into a concise single-line reference."""
         parts: list[str] = []
         if self.section_number:
             parts.append(self.section_number)
         parts.append(self.document_title)
-        meta_parts = [f"dated {self.formatted_date}"]
-        if self.page_number is not None:
-            meta_parts.append(f"p. {self.page_number}")
+        meta_parts = [
+            format_citation_date(
+                self.document_date,
+                self.act_year,
+                language=language,
+            )
+        ]
+        page_label = self.formatted_pages
+        if page_label is not None:
+            meta_parts.append(page_label)
         return f"{', '.join(parts)} ({', '.join(meta_parts)})"
 
     def to_dict(self) -> dict[str, Any]:
@@ -143,9 +218,11 @@ class CitationInfo:
                 if self.document_date is not None
                 else None
             ),
+            "act_year": self.act_year,
             "section_number": self.section_number,
             "section_title": self.section_title,
             "page_number": self.page_number,
+            "page_numbers": list(self.page_numbers),
             "source_url": self.source_url,
         }
 
@@ -158,6 +235,7 @@ class GeneratedAnswer:
     language: str
     citations: list[CitationInfo] = field(default_factory=list)
     source_passages: list[str] = field(default_factory=list)
+    passage_labels: list[str] = field(default_factory=list)
     is_refused: bool = False
     disclaimer: str = MANDATORY_DISCLAIMER
     model: Optional[str] = None
@@ -171,6 +249,7 @@ class GeneratedAnswer:
         self.language = validate_language(self.language)
         self.citations = list(self.citations)
         self.source_passages = list(self.source_passages)
+        self.passage_labels = list(self.passage_labels)
         if not isinstance(self.is_refused, bool):
             raise ValueError("'is_refused' must be a boolean.")
         self.disclaimer = require_non_empty_str(self.disclaimer, "disclaimer")
@@ -195,6 +274,7 @@ class GeneratedAnswer:
             "language": self.language,
             "citations": [citation.to_dict() for citation in self.citations],
             "source_passages": list(self.source_passages),
+            "passage_labels": list(self.passage_labels),
             "is_refused": self.is_refused,
             "disclaimer": self.disclaimer,
             "model": self.model,

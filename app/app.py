@@ -59,8 +59,10 @@ from src.llm import (
     REFUSAL_REASON_PROMPT_INJECTION,
     check_dispute_outcome_query,
     check_prompt_injection,
+    format_citation_date,
     format_unverified_number_warning,
     normalize_conversation_history,
+    strip_disclaimer_occurrences,
 )
 from src.llm.generator import _build_guardrail_refusal_answer
 from src.retrieval import (
@@ -805,14 +807,19 @@ def format_citations_markdown(answer: GeneratedAnswer) -> str:
         )
         lines: list[str] = [heading]
         for idx, citation in enumerate(answer.citations, start=1):
-            lines.append(_format_single_citation(idx, citation))
+            lines.append(_format_single_citation(idx, citation, language=answer.language))
         blocks.append("\n\n".join(lines))
 
     blocks.append(f"*{answer.disclaimer or MANDATORY_DISCLAIMER}*")
     return "\n\n".join(blocks)
 
 
-def _format_single_citation(index: int, citation: CitationInfo) -> str:
+def _format_single_citation(
+    index: int,
+    citation: CitationInfo,
+    *,
+    language: str = "en",
+) -> str:
     """Format one `CitationInfo` entry as a concise readable Markdown bullet."""
     header_parts: list[str] = []
     if citation.section_number:
@@ -824,12 +831,35 @@ def _format_single_citation(index: int, citation: CitationInfo) -> str:
     else:
         section_line = f"{index}. **{citation.document_title}**"
 
+    if citation.document_date is not None:
+        date_str = citation.formatted_date
+        if citation.act_year is not None and citation.act_year != citation.document_date.year:
+            date_detail = (
+                f"दस्तावेज़ तिथि: `{date_str}` (अधिनियम वर्ष: `{citation.act_year}`)"
+                if language == "hi"
+                else f"Snapshot Date: `{date_str}` (Act Year: `{citation.act_year}`)"
+            )
+        else:
+            date_detail = f"Date: `{date_str}`"
+    elif citation.act_year is not None:
+        date_detail = (
+            f"Date: `Date not available` (Act Year: `{citation.act_year}`)"
+        )
+    else:
+        date_detail = "Date: `Date not available`"
+
     details = [
         f"Document: {citation.document_title}",
-        f"Date: `{citation.formatted_date}`",
+        date_detail,
     ]
-    if citation.page_number is not None:
-        details.append(f"Page: {citation.page_number}")
+    page_label = citation.formatted_pages
+    if page_label is not None:
+        if page_label.startswith("pp. "):
+            details.append(f"Pages: {page_label[4:]}")
+        elif page_label.startswith("p. "):
+            details.append(f"Page: {page_label[3:]}")
+        else:
+            details.append(f"Page: {page_label}")
     if _is_safe_http_url(citation.source_url):
         details.append(f"[Official Source]({citation.source_url})")
 
@@ -860,19 +890,24 @@ def format_passages_markdown(answer: GeneratedAnswer) -> str:
         else "### Original Verbatim Source Passages"
     )
     parts: list[str] = [heading]
+    has_passage_labels = len(answer.passage_labels) == len(answer.source_passages)
     align_citations = len(answer.source_passages) == len(answer.citations)
     for idx, passage in enumerate(answer.source_passages, start=1):
         label = f"**Passage {idx}**"
-        if align_citations:
+        if has_passage_labels and answer.passage_labels[idx - 1].strip():
+            label = f"**Passage {idx} — {answer.passage_labels[idx - 1].strip()}**"
+        elif align_citations:
             citation = answer.citations[idx - 1]
             label_bits = [
                 bit for bit in (citation.section_number, citation.document_title) if bit
             ]
             if label_bits:
-                label = (
-                    f"**Passage {idx} — {', '.join(label_bits)} "
-                    f"(`{citation.formatted_date}`)**"
+                date_text = format_citation_date(
+                    citation.document_date,
+                    citation.act_year,
+                    language=answer.language,
                 )
+                label = f"**Passage {idx} — {', '.join(label_bits)} ({date_text})**"
         quoted = "\n".join(
             f"> {line}" if line.strip() else ">" for line in passage.splitlines()
         )
@@ -890,8 +925,12 @@ def format_assistant_message(answer: GeneratedAnswer) -> str:
         title, _ = _format_refusal_label(answer.refusal_reason, answer.language)
         parts.append(f"**{title}**")
 
-    body = answer.answer.strip()
-    parts.append(body)
+    disclaimer = answer.disclaimer or MANDATORY_DISCLAIMER
+    body = strip_disclaimer_occurrences(answer.answer)
+    if disclaimer != MANDATORY_DISCLAIMER:
+        body = body.replace(disclaimer, "").strip()
+    if body:
+        parts.append(body)
 
     if not answer.is_refused and _has_unverified_numbers(answer):
         warning = (
@@ -905,11 +944,9 @@ def format_assistant_message(answer: GeneratedAnswer) -> str:
         if warning not in body:
             parts.append(f"> {warning}")
 
-    disclaimer = answer.disclaimer or MANDATORY_DISCLAIMER
-    if disclaimer.lower() not in body.lower():
-        if answer.language == "hi" and HINDI_DISCLAIMER_NOTE not in body:
-            parts.append(HINDI_DISCLAIMER_NOTE)
-        parts.append(disclaimer)
+    if answer.language == "hi":
+        parts.append(HINDI_DISCLAIMER_NOTE)
+    parts.append(disclaimer)
 
     return "\n\n".join(parts)
 
@@ -924,6 +961,12 @@ def format_safe_error_message(exc: Exception, language: str = "en") -> str:
         missing = _check_missing_env_vars()
         if missing:
             names = ", ".join(missing)
+            if language == "hi":
+                return (
+                    f"सेवा कॉन्फ़िगरेशन अधूरा है। अनुपलब्ध पर्यावरण चर: **{names}**। "
+                    "कृपया `.env` कॉन्फ़िगर करें और ऐप को पुनः प्रारंभ करें।"
+                    f"\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
+                )
             return (
                 f"Service configuration is incomplete. Missing environment "
                 f"variable(s): **{names}**. Please configure `.env` and restart "
