@@ -18,6 +18,7 @@ import os
 import sys
 import tempfile
 import threading
+from dataclasses import is_dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
@@ -45,7 +46,9 @@ from src.database.mongodb_client import (
 from src.llm import (
     AnswerGenerator,
     CitationInfo,
+    ContextualQueryRewriter,
     GUARDRAIL_FLAG_UNVERIFIED_NUMBER,
+    GeminiClient,
     GeminiGenerationError,
     GeneratedAnswer,
     HINDI_DISCLAIMER_NOTE,
@@ -633,17 +636,19 @@ def _run_pre_llm_guardrails(question: str, language: str) -> Optional[GeneratedA
 
 
 class DefaultRAGPipeline:
-    """End-to-end `section_based` pipeline: Guardrails -> Retrieval -> Gemini."""
+    """End-to-end `section_based` pipeline: Guardrails -> Rewrite -> Retrieval -> Gemini."""
 
     def __init__(
         self,
         retriever: Any,
         generator: AnswerGenerator,
         *,
+        query_rewriter: Optional[ContextualQueryRewriter] = None,
         top_k: int = DEFAULT_TOP_K,
     ) -> None:
         self._retriever = retriever
         self._generator = generator
+        self._query_rewriter = query_rewriter
         self._top_k = top_k
 
     def answer(
@@ -653,19 +658,36 @@ class DefaultRAGPipeline:
         *,
         history: Optional[Sequence[Mapping[str, Any]]] = None,
     ) -> GeneratedAnswer:
-        """Execute safety checks, retrieval, and grounded answer generation."""
+        """Execute safety checks, optional rewrite, retrieval, and generation."""
         blocked = _run_pre_llm_guardrails(question, language)
         if blocked is not None:
             return blocked
 
         sanitized_history = normalize_conversation_history(history)
+        retrieval_query = question
+        if self._query_rewriter is not None:
+            rewrite_result = self._query_rewriter.rewrite(
+                question,
+                sanitized_history,
+                language=language,
+            )
+            retrieval_query = rewrite_result.rewritten_query
 
         # Default language=None embeds Hindi queries directly against English chunks.
         retrieval_response = self._retriever.retrieve(
-            question,
+            retrieval_query,
             top_k=self._top_k,
             language=None,
         )
+
+        # Keep generation anchored on the citizen's original phrasing.
+        if (
+            is_dataclass(retrieval_response)
+            and not isinstance(retrieval_response, type)
+            and getattr(retrieval_response, "query", None) != question
+        ):
+            retrieval_response = replace(retrieval_response, query=question)
+
         return self._generator.generate(
             retrieval_response,
             language=language,
@@ -693,8 +715,14 @@ def build_default_pipeline() -> DefaultRAGPipeline:
     else:
         retriever = vector_retriever
 
-    generator = AnswerGenerator()
-    return DefaultRAGPipeline(retriever, generator)
+    gemini_client = GeminiClient()
+    query_rewriter = ContextualQueryRewriter(gemini_client=gemini_client)
+    generator = AnswerGenerator(gemini_client=gemini_client)
+    return DefaultRAGPipeline(
+        retriever,
+        generator,
+        query_rewriter=query_rewriter,
+    )
 
 
 def get_default_pipeline() -> QueryPipeline:
