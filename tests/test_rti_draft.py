@@ -218,12 +218,12 @@ class RTIDraftNoRepoWriteAndUITests(unittest.TestCase):
     def test_build_app_includes_both_tabs(self) -> None:
         demo = build_app(pipeline=MagicMock())
         config = demo.get_config_file()
-        labels = [
-            str(comp.get("props", {}).get("label", ""))
+        names = [
+            str(comp.get("props", {}).get("label") or comp.get("props", {}).get("value") or "")
             for comp in config.get("components", [])
         ]
-        self.assertIn("Ask Citizen Rights Guide", labels)
-        self.assertIn("Generate RTI Draft", labels)
+        self.assertIn("Ask Citizen Rights Guide", names)
+        self.assertIn("Generate RTI Draft", names)
 
 
 if __name__ == "__main__":

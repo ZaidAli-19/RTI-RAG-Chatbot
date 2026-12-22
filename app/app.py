@@ -21,9 +21,9 @@ import tempfile
 import threading
 from dataclasses import is_dataclass, replace
 from pathlib import Path
+from typing import Any, Callable, Iterator, Mapping, Optional, Protocol, Sequence
 
 logger = logging.getLogger(__name__)
-from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 # Ensure imports of `src.*` and `app.*` work whether invoked via
 # `python app/app.py` or `python -m app.app`.
@@ -39,6 +39,21 @@ from app.rti_draft import (
     RTIDraftInput,
     generate_rti_draft,
     resolve_fee_status,
+)
+from app.ui_helpers import (
+    COMPOSER_PLACEHOLDER,
+    DISCLAIMER_CAPTION,
+    STYLES_PATH,
+    SUGGESTED_QUESTIONS,
+    build_brand_html,
+    build_head_html,
+    build_theme_toggle_html,
+    build_welcome_html,
+    chunk_for_progressive_render,
+    format_status_html,
+    format_suggestion_label,
+    get_suggestion_for_index,
+    is_safe_http_url,
 )
 
 from pymongo.errors import (
@@ -67,14 +82,27 @@ from src.llm import (
     REFUSAL_REASON_INSUFFICIENT_CONTEXT,
     REFUSAL_REASON_LOW_SIMILARITY,
     REFUSAL_REASON_PROMPT_INJECTION,
+    build_system_instruction,
+    build_user_prompt,
     check_dispute_outcome_query,
     check_prompt_injection,
     format_citation_date,
     format_unverified_number_warning,
+    is_not_found_response,
+    needs_query_rewrite,
     normalize_conversation_history,
     strip_disclaimer_occurrences,
+    verify_grounded_numbers,
 )
-from src.llm.generator import _build_guardrail_refusal_answer
+from src.llm.generator import (
+    _build_guardrail_refusal_answer,
+    _build_insufficient_context_answer,
+    _build_refusal_answer,
+    _extract_citations,
+    _extract_passages_and_labels,
+    _finalize_answer_text,
+    _select_relevant_chunks,
+)
 from src.retrieval import (
     BM25Retriever,
     DEFAULT_CHUNKING_STRATEGY,
@@ -82,6 +110,7 @@ from src.retrieval import (
     HybridRetriever,
     VectorRetriever,
 )
+from src.retrieval.models import RetrievalResponse
 from src.retrieval.vector_retriever import DEFAULT_TOP_K
 
 APP_TITLE: str = "Citizen Rights Guide — RTI & Consumer Protection Assistant"
@@ -320,230 +349,6 @@ def build_dark_theme() -> gr.themes.Base:
         color_accent_soft_dark="rgba(138, 180, 248, 0.12)",
     )
 
-
-_CUSTOM_CSS: str = """
-/* === Minimal Gemini-Style Dark CSS (Zero Layout Hacks / Zero Overlap) === */
-html, body, .gradio-container {
-    background: #131314 !important;
-    color: #e3e3e3 !important;
-    font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif !important;
-    -webkit-font-smoothing: antialiased;
-}
-footer {
-    display: none !important;
-}
-
-/* Subtle dark scrollbars */
-::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-}
-
-/* Left Sidebar: calm, clean, natural spacing */
-.crg-sidebar {
-    background: #1a1b1e !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
-}
-.crg-brand {
-    padding: 0.25rem 0 0.75rem 0;
-}
-.crg-brand-title {
-    font-size: 1.05rem;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: #f1f3f4;
-    line-height: 1.25;
-}
-.crg-brand-sub {
-    font-size: 0.78rem;
-    color: #9aa0a6;
-    margin-top: 2px;
-}
-.crg-new-chat-btn button {
-    border-radius: 999px !important;
-    font-weight: 500 !important;
-}
-.crg-sidebar-note {
-    font-size: 0.76rem;
-    color: #80868b;
-    line-height: 1.5;
-    padding-top: 0.5rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-.crg-sidebar-note p {
-    margin: 0 !important;
-}
-
-/* Centered single-column chat container */
-.crg-chat-shell {
-    max-width: 820px !important;
-    width: 100% !important;
-    margin: 0 auto !important;
-    padding: 0 0.5rem !important;
-    gap: 0.75rem !important;
-}
-.crg-draft-shell {
-    max-width: 1060px !important;
-    width: 100% !important;
-    margin: 0 auto !important;
-    padding: 0 0.5rem !important;
-}
-
-/* Top tabs: quiet & minimal */
-.crg-tabs > div[role="tablist"] {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-    justify-content: center;
-    gap: 0.5rem;
-}
-.crg-tabs button[role="tab"] {
-    font-size: 0.88rem !important;
-    font-weight: 500 !important;
-    color: #9aa0a6 !important;
-    padding: 0.5rem 0.9rem !important;
-    border: none !important;
-    border-bottom: 2px solid transparent !important;
-    background: transparent !important;
-}
-.crg-tabs button[role="tab"][aria-selected="true"] {
-    color: #e3e3e3 !important;
-    border-bottom-color: #8ab4f8 !important;
-}
-
-/* Open Gemini-style chatbot stream */
-.crg-chatbot {
-    background: transparent !important;
-    border: none !important;
-}
-.crg-chatbot [data-testid="user"] {
-    background: #282a2c !important;
-    border: none !important;
-    border-radius: 18px !important;
-    color: #f1f3f4 !important;
-}
-.crg-chatbot [data-testid="bot"] {
-    background: transparent !important;
-    border: none !important;
-    color: #e3e3e3 !important;
-    line-height: 1.72 !important;
-}
-.crg-chatbot [data-testid="bot"] p,
-.crg-chatbot [data-testid="bot"] li {
-    line-height: 1.72 !important;
-}
-.crg-chatbot code {
-    font-family: "JetBrains Mono", ui-monospace, monospace !important;
-    font-size: 0.85em !important;
-}
-
-/* Minimal empty greeting */
-.crg-empty-state {
-    max-width: 520px;
-    margin: 2rem auto 0.75rem auto;
-    text-align: center;
-    padding: 0 1rem;
-}
-.crg-empty-state h2 {
-    font-size: 1.75rem;
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    color: #e3e3e3;
-    margin: 0 0 0.5rem 0;
-}
-.crg-empty-state p {
-    font-size: 0.92rem;
-    color: #9aa0a6;
-    line-height: 1.55;
-    margin: 0;
-}
-
-/* Starter chips */
-.crg-chatbot .example {
-    background: #1e1f20 !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 14px !important;
-    color: #d7dbe0 !important;
-}
-.crg-chatbot .example:hover {
-    background: #282a2c !important;
-    border-color: rgba(138, 180, 248, 0.4) !important;
-}
-
-/* Subtle disclaimer caption below composer */
-.crg-disclaimer-caption {
-    text-align: center !important;
-    font-size: 0.75rem !important;
-    color: #80868b !important;
-}
-.crg-disclaimer-caption p {
-    margin: 0 !important;
-    color: #80868b !important;
-}
-
-/* Clean sources accordion below chat */
-.crg-sources-accordion {
-    background: #1a1b1e !important;
-    border: 1px solid rgba(255, 255, 255, 0.07) !important;
-    border-radius: 14px !important;
-}
-.crg-status-line {
-    font-size: 0.80rem !important;
-    color: #9aa0a6 !important;
-}
-.crg-status-line p {
-    margin: 0 !important;
-}
-.crg-source-md {
-    font-size: 0.86rem !important;
-    color: #cfd5dd !important;
-    line-height: 1.6 !important;
-}
-.crg-source-md code {
-    font-family: "JetBrains Mono", ui-monospace, monospace !important;
-    font-size: 0.8em !important;
-    color: #a8c7fa !important;
-}
-.crg-source-md blockquote {
-    border-left: 2px solid #8ab4f8 !important;
-    background: #151618 !important;
-    border-radius: 0 8px 8px 0 !important;
-    padding: 0.55rem 0.85rem !important;
-    margin: 0.45rem 0 0.85rem 0 !important;
-    color: #c7cdd6 !important;
-}
-
-/* RTI Draft tab */
-.crg-draft-subtitle {
-    color: #9aa0a6 !important;
-    font-size: 0.88rem !important;
-    margin-bottom: 0.5rem !important;
-}
-.crg-draft-subtitle p {
-    margin: 0 !important;
-}
-.crg-section-label {
-    font-size: 0.72rem !important;
-    font-weight: 600 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.08em !important;
-    color: #8ab4f8 !important;
-    margin-top: 0.5rem !important;
-}
-.crg-section-label p {
-    margin: 0 !important;
-}
-.crg-draft-preview textarea {
-    font-family: "JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace !important;
-    font-size: 0.82rem !important;
-    line-height: 1.55 !important;
-}
-"""
 
 _pipeline_lock = threading.Lock()
 _default_pipeline: Optional["QueryPipeline"] = None
@@ -1377,114 +1182,573 @@ def handle_clear_rti_draft() -> tuple[Any, ...]:
     )
 
 
+def _build_validated_answer_from_raw(
+    raw_text: str,
+    retrieval_response: RetrievalResponse,
+    language: str,
+    *,
+    model_name: Optional[str],
+) -> GeneratedAnswer:
+    """Apply full Story 5.2 / 8.4 validation to buffered Gemini output."""
+    if is_not_found_response(raw_text):
+        return _build_insufficient_context_answer(
+            retrieval_response.query, language, model=model_name
+        )
+
+    chunks = retrieval_response.results
+    relevant_chunks = _select_relevant_chunks(chunks, raw_text)
+    citations = _extract_citations(relevant_chunks)
+    source_passages, passage_labels = _extract_passages_and_labels(
+        relevant_chunks, language=language
+    )
+
+    numeric_check = verify_grounded_numbers(raw_text, chunks)
+    unverified_numbers = list(numeric_check.unverified_numbers)
+    guardrail_flags: list[str] = []
+    warning_note: Optional[str] = None
+    if not numeric_check.is_grounded:
+        guardrail_flags.append(GUARDRAIL_FLAG_UNVERIFIED_NUMBER)
+        warning_note = format_unverified_number_warning(unverified_numbers, language)
+
+    final_answer = _finalize_answer_text(
+        raw_text,
+        citations,
+        language,
+        warning_note=warning_note,
+    )
+    return GeneratedAnswer(
+        answer=final_answer,
+        language=language,
+        citations=citations,
+        source_passages=source_passages,
+        passage_labels=passage_labels,
+        is_refused=False,
+        disclaimer=MANDATORY_DISCLAIMER,
+        model=model_name,
+        query=retrieval_response.query,
+        refusal_reason=None,
+        unverified_numbers=unverified_numbers,
+        guardrail_flags=guardrail_flags,
+    )
+
+
+def stream_query(
+    question: str,
+    language_code: str,
+    history: Optional[Sequence[Mapping[str, Any]]],
+    *,
+    is_busy: bool = False,
+    pipeline: Optional[QueryPipeline] = None,
+    pipeline_factory: Callable[[], QueryPipeline] = get_default_pipeline,
+) -> Iterator[tuple[Any, Any, Any, Any, str, str, Any, Any, bool]]:
+    """Stream one chat turn with native Markdown messages, external status bar,
+    and native collapsed Accordion sources (zero raw HTML in message history).
+
+    Yields:
+        `(chatbot_upd, welcome_upd, status_upd, sources_acc_upd, citations_md, passages_md, input_upd, send_btn_upd, busy_flag)`
+    """
+    current_history: list[dict[str, Any]] = [
+        {"role": msg["role"], "content": msg["content"]}
+        for msg in (history or [])
+        if isinstance(msg, Mapping) and "role" in msg and "content" in msg
+    ]
+    cleaned_question = question.strip() if isinstance(question, str) else ""
+    if not cleaned_question or is_busy:
+        has_msgs = len(current_history) > 0
+        yield (
+            gr.update(value=current_history, visible=has_msgs),
+            gr.update(visible=not has_msgs),
+            gr.update(),
+            gr.update(),
+            DEFAULT_CITATIONS_PLACEHOLDER,
+            DEFAULT_PASSAGES_PLACEHOLDER,
+            gr.update() if is_busy else gr.update(value=""),
+            gr.update(interactive=not is_busy),
+            is_busy,
+        )
+        return
+
+    lang = "hi" if language_code == "hi" else "en"
+    prior_history = normalize_conversation_history(current_history)
+
+    # 1. Immediately display plain user message, hide welcome screen, clear & lock composer.
+    base_history = list(current_history) + [{"role": "user", "content": cleaned_question}]
+    yield (
+        gr.update(value=base_history, visible=True),
+        gr.update(visible=False),
+        gr.update(value="", visible=False),
+        gr.update(visible=False, open=False),
+        DEFAULT_CITATIONS_PLACEHOLDER,
+        DEFAULT_PASSAGES_PLACEHOLDER,
+        gr.update(value=""),
+        gr.update(interactive=False),
+        True,
+    )
+
+    try:
+        # 2. Pre-LLM safety guardrails run before initializing API/DB clients.
+        blocked = _run_pre_llm_guardrails(cleaned_question, lang)
+        if blocked is not None:
+            refusal_md = format_assistant_message(blocked)
+            yield (
+                gr.update(
+                    value=base_history + [{"role": "assistant", "content": refusal_md}],
+                    visible=True,
+                ),
+                gr.update(visible=False),
+                gr.update(value="", visible=False),
+                gr.update(visible=False, open=False),
+                format_citations_markdown(blocked),
+                format_passages_markdown(blocked),
+                gr.update(value=""),
+                gr.update(interactive=True),
+                False,
+            )
+            return
+
+        active_pipeline = pipeline if pipeline is not None else pipeline_factory()
+
+        if isinstance(active_pipeline, DefaultRAGPipeline):
+            retrieval_query = cleaned_question
+            rewriter = active_pipeline._query_rewriter
+            if (
+                rewriter is not None
+                and getattr(rewriter, "_is_enabled", lambda: True)()
+                and needs_query_rewrite(cleaned_question, prior_history)
+            ):
+                yield (
+                    gr.update(value=base_history, visible=True),
+                    gr.update(visible=False),
+                    gr.update(value=format_status_html("understanding", lang), visible=True),
+                    gr.update(visible=False, open=False),
+                    DEFAULT_CITATIONS_PLACEHOLDER,
+                    DEFAULT_PASSAGES_PLACEHOLDER,
+                    gr.update(value=""),
+                    gr.update(interactive=False),
+                    True,
+                )
+                rw_result = rewriter.rewrite(
+                    cleaned_question, prior_history, language=lang
+                )
+                retrieval_query = rw_result.rewritten_query
+
+            yield (
+                gr.update(value=base_history, visible=True),
+                gr.update(visible=False),
+                gr.update(value=format_status_html("searching", lang), visible=True),
+                gr.update(visible=False, open=False),
+                DEFAULT_CITATIONS_PLACEHOLDER,
+                DEFAULT_PASSAGES_PLACEHOLDER,
+                gr.update(value=""),
+                gr.update(interactive=False),
+                True,
+            )
+            retrieval_response = active_pipeline._retriever.retrieve(
+                retrieval_query,
+                top_k=active_pipeline._top_k,
+                language=None,
+            )
+            if (
+                is_dataclass(retrieval_response)
+                and not isinstance(retrieval_response, type)
+                and getattr(retrieval_response, "query", None) != cleaned_question
+            ):
+                retrieval_response = replace(retrieval_response, query=cleaned_question)
+
+            if retrieval_response.is_refused or not retrieval_response.results:
+                refused_ans = _build_refusal_answer(retrieval_response, lang)
+                yield (
+                    gr.update(
+                        value=base_history
+                        + [{"role": "assistant", "content": format_assistant_message(refused_ans)}],
+                        visible=True,
+                    ),
+                    gr.update(visible=False),
+                    gr.update(value="", visible=False),
+                    gr.update(visible=False, open=False),
+                    format_citations_markdown(refused_ans),
+                    format_passages_markdown(refused_ans),
+                    gr.update(value=""),
+                    gr.update(interactive=True),
+                    False,
+                )
+                return
+
+            yield (
+                gr.update(value=base_history, visible=True),
+                gr.update(visible=False),
+                gr.update(value=format_status_html("generating", lang), visible=True),
+                gr.update(visible=False, open=False),
+                DEFAULT_CITATIONS_PLACEHOLDER,
+                DEFAULT_PASSAGES_PLACEHOLDER,
+                gr.update(value=""),
+                gr.update(interactive=False),
+                True,
+            )
+
+            generator = active_pipeline._generator
+            client = generator._get_client()
+            system_instruction = build_system_instruction(lang)
+            user_prompt = build_user_prompt(
+                retrieval_response.query,
+                retrieval_response.results,
+                language=lang,
+                history=prior_history,
+            )
+            if callable(getattr(client, "generate_stream", None)):
+                buffered_parts: list[str] = []
+                for chunk_text in client.generate_stream(
+                    system_instruction,
+                    user_prompt,
+                    temperature=generator.temperature,
+                ):
+                    buffered_parts.append(chunk_text)
+                raw_text = "".join(buffered_parts).strip()
+            else:
+                raw_text = client.generate(
+                    system_instruction,
+                    user_prompt,
+                    temperature=generator.temperature,
+                )
+
+            yield (
+                gr.update(value=base_history, visible=True),
+                gr.update(visible=False),
+                gr.update(value=format_status_html("validating", lang), visible=True),
+                gr.update(visible=False, open=False),
+                DEFAULT_CITATIONS_PLACEHOLDER,
+                DEFAULT_PASSAGES_PLACEHOLDER,
+                gr.update(value=""),
+                gr.update(interactive=False),
+                True,
+            )
+            answer = _build_validated_answer_from_raw(
+                raw_text,
+                retrieval_response,
+                lang,
+                model_name=getattr(client, "model", None),
+            )
+        else:
+            yield (
+                gr.update(value=base_history, visible=True),
+                gr.update(visible=False),
+                gr.update(value=format_status_html("searching", lang), visible=True),
+                gr.update(visible=False, open=False),
+                DEFAULT_CITATIONS_PLACEHOLDER,
+                DEFAULT_PASSAGES_PLACEHOLDER,
+                gr.update(value=""),
+                gr.update(interactive=False),
+                True,
+            )
+            answer = active_pipeline.answer(
+                cleaned_question, lang, history=prior_history
+            )
+    except Exception as exc:
+        error_category = classify_error(exc)
+        if error_category == "unexpected":
+            logger.exception(
+                "query_error category=%s lang=%s type=%s",
+                error_category,
+                lang,
+                type(exc).__name__,
+            )
+        else:
+            logger.error(
+                "query_error category=%s lang=%s type=%s cause=%s",
+                error_category,
+                lang,
+                type(exc).__name__,
+                type(exc.__cause__).__name__ if exc.__cause__ else "None",
+            )
+        safe_message = format_safe_error_message(exc, language=lang)
+        yield (
+            gr.update(
+                value=base_history + [{"role": "assistant", "content": safe_message}],
+                visible=True,
+            ),
+            gr.update(visible=False),
+            gr.update(value="", visible=False),
+            gr.update(visible=False, open=False),
+            DEFAULT_CITATIONS_PLACEHOLDER,
+            DEFAULT_PASSAGES_PLACEHOLDER,
+            gr.update(value=""),
+            gr.update(interactive=True),
+            False,
+        )
+        return
+
+    # 3. Progressively render pure finalized Markdown (hide status bar immediately).
+    final_md = format_assistant_message(answer)
+    citations_md_val = format_citations_markdown(answer)
+    passages_md_val = format_passages_markdown(answer)
+    has_sources = not answer.is_refused and bool(answer.citations or answer.source_passages)
+
+    progressive_frames = chunk_for_progressive_render(final_md, words_per_chunk=12)
+    for frame in progressive_frames[:-1]:
+        yield (
+            gr.update(
+                value=base_history + [{"role": "assistant", "content": frame}],
+                visible=True,
+            ),
+            gr.update(visible=False),
+            gr.update(value="", visible=False),
+            gr.update(visible=False, open=False),
+            citations_md_val,
+            passages_md_val,
+            gr.update(value=""),
+            gr.update(interactive=False),
+            True,
+        )
+
+    yield (
+        gr.update(
+            value=base_history + [{"role": "assistant", "content": final_md}],
+            visible=True,
+        ),
+        gr.update(visible=False),
+        gr.update(value="", visible=False),
+        gr.update(visible=has_sources, open=False),
+        citations_md_val,
+        passages_md_val,
+        gr.update(value=""),
+        gr.update(interactive=True),
+        False,
+    )
+
+
 def build_app(
     *,
     pipeline: Optional[QueryPipeline] = None,
 ) -> gr.Blocks:
-    """Build and return the dark-mode Gradio 6 Blocks interface."""
+    """Build and return the modern light/dark Gradio 6 Blocks interface."""
 
-    def _on_submit(
+    def _toggle_sidebar(is_open: bool) -> tuple[bool, Any]:
+        next_state = not bool(is_open)
+        return next_state, gr.update(visible=next_state)
+
+    def _switch_view(view: str) -> tuple[Any, ...]:
+        is_chat = view == "chat"
+        return (
+            gr.update(visible=is_chat),
+            gr.update(visible=not is_chat),
+            gr.update(
+                elem_classes=["crg-nav-btn", "crg-nav-active"]
+                if is_chat
+                else ["crg-nav-btn"]
+            ),
+            gr.update(
+                elem_classes=["crg-nav-btn", "crg-nav-active"]
+                if not is_chat
+                else ["crg-nav-btn"]
+            ),
+        )
+
+    def _switch_language(lang_code: str) -> tuple[Any, ...]:
+        lang = "hi" if lang_code == "hi" else "en"
+        suggestions = SUGGESTED_QUESTIONS[lang]
+        return (
+            lang,
+            gr.update(
+                elem_classes=["crg-lang-btn", "crg-lang-active"]
+                if lang == "en"
+                else ["crg-lang-btn"]
+            ),
+            gr.update(
+                elem_classes=["crg-lang-btn", "crg-lang-active"]
+                if lang == "hi"
+                else ["crg-lang-btn"]
+            ),
+            build_welcome_html(lang),
+            *[
+                gr.update(value=format_suggestion_label(q, idx))
+                for idx, q in enumerate(suggestions)
+            ],
+            gr.update(placeholder=COMPOSER_PLACEHOLDER[lang]),
+            DISCLAIMER_CAPTION[lang],
+        )
+
+    def _on_new_chat() -> tuple[Any, ...]:
+        return (
+            gr.update(value=[], visible=False),
+            gr.update(visible=True),
+            gr.update(value="", visible=False),
+            gr.update(visible=False, open=False),
+            DEFAULT_CITATIONS_PLACEHOLDER,
+            DEFAULT_PASSAGES_PLACEHOLDER,
+            gr.update(value=""),
+            gr.update(interactive=True),
+            False,
+        )
+
+    def _on_stream_submit(
         question: str,
-        language_label: str,
-        history: Optional[list[dict[str, str]]],
-    ) -> tuple[list[dict[str, str]], str, str, str, str]:
-        return handle_query(
+        lang_code: str,
+        history: Optional[list[dict[str, Any]]],
+        is_busy: bool,
+    ) -> Iterator[tuple[Any, ...]]:
+        yield from stream_query(
             question,
-            language_label,
+            lang_code,
             history,
+            is_busy=is_busy,
             pipeline=pipeline,
         )
 
-    def _on_example_select(
-        evt: gr.SelectData,
-        history: Optional[list[dict[str, str]]],
-    ) -> tuple[list[dict[str, str]], str, str, str, str, str]:
-        raw_value = evt.value
-        question = ""
-        if isinstance(raw_value, dict):
-            msg = raw_value.get("message")
-            if isinstance(msg, dict) and isinstance(msg.get("text"), str):
-                question = msg["text"]
-            elif isinstance(raw_value.get("text"), str):
-                question = raw_value["text"]
-        elif isinstance(raw_value, str):
-            question = raw_value
+    def _make_suggestion_handler(index: int) -> Callable[..., Iterator[tuple[Any, ...]]]:
+        def _handler(
+            lang_code: str,
+            history: Optional[list[dict[str, Any]]],
+            is_busy: bool,
+        ) -> Iterator[tuple[Any, ...]]:
+            suggestion = get_suggestion_for_index(lang_code, index) or ""
+            yield from stream_query(
+                suggestion,
+                lang_code,
+                history,
+                is_busy=is_busy,
+                pipeline=pipeline,
+            )
 
-        detected_lang = _detect_example_language(question)
-        updated_hist, citations_md, passages_md, status_md, cleared = handle_query(
-            question,
-            detected_lang,
-            history,
-            pipeline=pipeline,
-        )
-        return updated_hist, citations_md, passages_md, status_md, cleared, detected_lang
+        return _handler
 
     with gr.Blocks(title=APP_TITLE) as demo:
-        with gr.Sidebar(
-            position="left",
-            open=True,
-            width=250,
-            elem_classes=["crg-sidebar"],
-        ):
-            gr.HTML(
-                "<div class='crg-brand'>"
-                "<div class='crg-brand-title'>Citizen Rights Guide</div>"
-                "<div class='crg-brand-sub'>RTI &amp; Consumer Protection</div>"
-                "</div>"
-            )
-            new_chat_btn = gr.Button(
-                "+  New chat",
-                variant="secondary",
-                elem_classes=["crg-new-chat-btn"],
-            )
-            language_radio = gr.Radio(
-                choices=LANGUAGE_CHOICES,
-                value="English",
-                label="Response Language",
-            )
-            gr.Markdown(
-                "Grounded on official **RTI Act/Rules** & **Consumer Protection "
-                "Act/Rules**. Avoid entering personal IDs or phone numbers.",
-                elem_classes=["crg-sidebar-note"],
-            )
+        active_lang = gr.State(value="en")
+        is_generating = gr.State(value=False)
+        sidebar_open = gr.State(value=True)
 
-        with gr.Tabs(elem_classes=["crg-tabs"]):
-            with gr.Tab("Ask Citizen Rights Guide"):
-                with gr.Column(elem_classes=["crg-chat-shell"]):
+        # Native flex two-column shell: sidebar occupies real space on desktop!
+        with gr.Row(elem_id="crg-app-shell", elem_classes=["crg-app-shell"]):
+            with gr.Column(
+                visible=True,
+                scale=0,
+                min_width=0,
+                elem_id="crg-sidebar",
+                elem_classes=["crg-sidebar"],
+            ) as sidebar_col:
+                with gr.Row(elem_classes=["crg-sidebar-top"]):
+                    gr.HTML(build_brand_html(), elem_classes=["crg-brand-wrap"])
+                    sidebar_close_btn = gr.Button(
+                        "✕",
+                        elem_classes=["crg-sidebar-close-btn"],
+                        min_width=0,
+                    )
+                new_chat_btn = gr.Button(
+                    "+  New chat",
+                    variant="secondary",
+                    elem_classes=["crg-new-chat-btn"],
+                    min_width=0,
+                )
+                gr.Markdown(
+                    "Answers are grounded in official **RTI Act & Rules** and "
+                    "**Consumer Protection Act & Rules**. Avoid sharing personal IDs, "
+                    "phone numbers, or sensitive details.",
+                    elem_classes=["crg-sidebar-note"],
+                )
+
+            with gr.Column(
+                scale=1,
+                min_width=0,
+                elem_id="crg-main-pane",
+                elem_classes=["crg-main-pane"],
+            ):
+                # Shared minimal header bar with persistent sidebar toggle
+                with gr.Row(elem_id="crg-header-bar", elem_classes=["crg-header-bar"]):
+                    with gr.Row(elem_id="crg-nav-group", elem_classes=["crg-nav-group"]):
+                        sidebar_toggle_btn = gr.Button(
+                            "☰",
+                            elem_id="crg-sidebar-toggle",
+                            elem_classes=["crg-sidebar-toggle"],
+                            min_width=0,
+                        )
+                        nav_chat_btn = gr.Button(
+                            "Ask Citizen Rights Guide",
+                            elem_classes=["crg-nav-btn", "crg-nav-active"],
+                            min_width=0,
+                        )
+                        nav_draft_btn = gr.Button(
+                            "Generate RTI Draft",
+                            elem_classes=["crg-nav-btn"],
+                            min_width=0,
+                        )
+                    with gr.Row(
+                        elem_id="crg-header-controls",
+                        elem_classes=["crg-header-controls"],
+                    ):
+                        with gr.Row(
+                            elem_id="crg-lang-segment",
+                            elem_classes=["crg-lang-segment"],
+                        ):
+                            lang_en_btn = gr.Button(
+                                "English",
+                                elem_classes=["crg-lang-btn", "crg-lang-active"],
+                                min_width=0,
+                            )
+                            lang_hi_btn = gr.Button(
+                                "हिन्दी",
+                                elem_classes=["crg-lang-btn"],
+                                min_width=0,
+                            )
+                        gr.HTML(build_theme_toggle_html(), elem_classes=["crg-theme-wrap"])
+
+                # Primary Chat View
+                with gr.Column(
+                    visible=True,
+                    elem_id="crg-chat-shell",
+                    elem_classes=["crg-chat-shell"],
+                ) as chat_view:
+                    with gr.Column(
+                        visible=True,
+                        elem_id="crg-welcome-wrap",
+                        elem_classes=["crg-welcome-wrap"],
+                    ) as welcome_wrap:
+                        welcome_html = gr.HTML(
+                            build_welcome_html("en"),
+                            elem_classes=["crg-welcome-html"],
+                        )
+                        with gr.Column(
+                            elem_id="crg-suggestion-grid",
+                            elem_classes=["crg-suggestion-grid"],
+                        ):
+                            suggestion_btns: list[gr.Button] = [
+                                gr.Button(
+                                    format_suggestion_label(q, idx),
+                                    elem_classes=["crg-suggestion-card"],
+                                    min_width=0,
+                                )
+                                for idx, q in enumerate(SUGGESTED_QUESTIONS["en"])
+                            ]
+
                     chatbot = gr.Chatbot(
                         label="Conversation",
                         show_label=False,
                         container=False,
+                        visible=False,
                         layout="bubble",
-                        height=470,
+                        autoscroll=True,
+                        sanitize_html=True,
+                        render_markdown=True,
                         buttons=["copy"],
-                        placeholder=CHAT_EMPTY_PLACEHOLDER,
-                        examples=CHAT_STARTER_EXAMPLES,
+                        elem_id="crg-chatbot",
                         elem_classes=["crg-chatbot"],
                     )
-                    question_box = gr.Textbox(
-                        label="Your Question / आपका प्रश्न",
-                        show_label=False,
-                        container=False,
-                        placeholder="Ask Citizen Rights Guide (English or Hindi)...",
-                        lines=1,
-                        max_lines=4,
-                        submit_btn="Send",
+
+                    # Dedicated external processing status indicator (never inside history)
+                    status_bar = gr.HTML(
+                        value="",
+                        visible=False,
+                        elem_id="crg-status-bar",
+                        elem_classes=["crg-status-bar"],
                     )
-                    gr.Markdown(
-                        f"{MANDATORY_DISCLAIMER}. · {HINDI_DISCLAIMER_NOTE}",
-                        elem_classes=["crg-disclaimer-caption"],
-                    )
+
+                    # Native collapsed-by-default Accordion for latest response sources
                     with gr.Accordion(
                         "Sources & Verbatim Passages",
                         open=False,
+                        visible=False,
+                        elem_id="crg-sources-accordion",
                         elem_classes=["crg-sources-accordion"],
-                    ):
-                        status_md = gr.Markdown(
-                            value="",
-                            elem_classes=["crg-status-line"],
-                        )
-                        with gr.Tabs():
+                    ) as sources_accordion:
+                        with gr.Tabs(elem_classes=["crg-source-tabs"]):
                             with gr.Tab("Citations"):
                                 citations_md = gr.Markdown(
                                     value=DEFAULT_CITATIONS_PLACEHOLDER,
@@ -1498,32 +1762,47 @@ def build_app(
                                     elem_classes=["crg-source-md"],
                                 )
 
-                outputs = [chatbot, citations_md, passages_md, status_md, question_box]
-                question_box.submit(
-                    fn=_on_submit,
-                    inputs=[question_box, language_radio, chatbot],
-                    outputs=outputs,
-                )
-                chatbot.example_select(
-                    fn=_on_example_select,
-                    inputs=[chatbot],
-                    outputs=outputs + [language_radio],
-                )
-                new_chat_btn.click(
-                    fn=handle_clear,
-                    inputs=[],
-                    outputs=outputs,
-                )
+                    with gr.Column(
+                        elem_id="crg-composer-outer",
+                        elem_classes=["crg-composer-outer"],
+                    ):
+                        with gr.Column(
+                            elem_id="crg-composer-box",
+                            elem_classes=["crg-composer-box"],
+                        ):
+                            question_box = gr.Textbox(
+                                label="Message",
+                                show_label=False,
+                                container=False,
+                                placeholder=COMPOSER_PLACEHOLDER["en"],
+                                lines=2,
+                                max_lines=6,
+                                elem_classes=["crg-composer-input"],
+                            )
+                            send_btn = gr.Button(
+                                "↑",
+                                elem_classes=["crg-send-btn"],
+                                min_width=0,
+                            )
+                        disclaimer_md = gr.Markdown(
+                            DISCLAIMER_CAPTION["en"],
+                            elem_classes=["crg-disclaimer-caption"],
+                        )
 
-            with gr.Tab("Generate RTI Draft"):
-                with gr.Column(elem_classes=["crg-draft-shell"]):
+                # RTI Draft Generator View (unified design system)
+                with gr.Column(
+                    visible=False,
+                    elem_id="crg-draft-shell",
+                    elem_classes=["crg-draft-shell"],
+                ) as draft_view:
+                    gr.HTML('<h1 class="crg-draft-title">Generate RTI Draft</h1>')
                     gr.Markdown(
-                        "Draft a **Section 6(1) RTI Act, 2005** application in English or "
-                        "Hindi. Deterministic template (no LLM); stays in memory only.",
+                        "Create a structured **Section 6(1) RTI Act, 2005** draft in English or "
+                        "Hindi. Uses a deterministic template (no LLM) and stays in memory only.",
                         elem_classes=["crg-draft-subtitle"],
                     )
                     with gr.Row():
-                        with gr.Column(scale=3):
+                        with gr.Column(scale=3, elem_classes=["crg-draft-card"]):
                             draft_lang = gr.Radio(
                                 choices=LANGUAGE_CHOICES,
                                 value="English",
@@ -1557,10 +1836,7 @@ def build_app(
                                 placeholder="Central/State PIO, Office Address, PIN",
                                 lines=2,
                             )
-                            gr.Markdown(
-                                "Request Details",
-                                elem_classes=["crg-section-label"],
-                            )
+                            gr.Markdown("Request Details", elem_classes=["crg-section-label"])
                             with gr.Row():
                                 draft_subject = gr.Textbox(
                                     label="Subject (optional)",
@@ -1592,13 +1868,19 @@ def build_app(
                             )
                             with gr.Row():
                                 generate_draft_btn = gr.Button(
-                                    "Generate Draft", variant="primary", scale=2
+                                    "Generate Draft",
+                                    variant="primary",
+                                    scale=2,
+                                    elem_classes=["crg-primary-btn"],
                                 )
                                 clear_draft_btn = gr.Button(
-                                    "Clear Form", variant="secondary", scale=1
+                                    "Clear Form",
+                                    variant="secondary",
+                                    scale=1,
+                                    elem_classes=["crg-secondary-btn"],
                                 )
 
-                        with gr.Column(scale=2):
+                        with gr.Column(scale=2, elem_classes=["crg-draft-card"]):
                             draft_status_md = gr.Markdown(
                                 value="",
                                 elem_classes=["crg-status-line"],
@@ -1615,56 +1897,140 @@ def build_app(
                                 interactive=False,
                             )
 
-                fee_status.change(
-                    fn=handle_fee_status_change,
-                    inputs=[fee_status],
-                    outputs=[payment_details],
-                )
-                generate_draft_btn.click(
-                    fn=handle_generate_rti_draft,
-                    inputs=[
-                        draft_lang,
-                        applicant_name,
-                        applicant_address,
-                        applicant_contact,
-                        public_authority,
-                        pio_address,
-                        draft_subject,
-                        information_sought,
-                        period_covered,
-                        fee_status,
-                        payment_details,
-                        preferred_format,
-                    ],
-                    outputs=[draft_preview, draft_download, draft_status_md],
-                )
-                clear_draft_btn.click(
-                    fn=handle_clear_rti_draft,
-                    inputs=[],
-                    outputs=[
-                        draft_lang,
-                        applicant_name,
-                        applicant_address,
-                        applicant_contact,
-                        public_authority,
-                        pio_address,
-                        draft_subject,
-                        information_sought,
-                        period_covered,
-                        fee_status,
-                        payment_details,
-                        preferred_format,
-                        draft_preview,
-                        draft_download,
-                        draft_status_md,
-                    ],
-                )
+        # Event wiring
+        sidebar_toggle_btn.click(
+            fn=_toggle_sidebar,
+            inputs=[sidebar_open],
+            outputs=[sidebar_open, sidebar_col],
+            show_progress="hidden",
+        )
+        sidebar_close_btn.click(
+            fn=lambda: (False, gr.update(visible=False)),
+            inputs=[],
+            outputs=[sidebar_open, sidebar_col],
+            show_progress="hidden",
+        )
+
+        stream_outputs = [
+            chatbot,
+            welcome_wrap,
+            status_bar,
+            sources_accordion,
+            citations_md,
+            passages_md,
+            question_box,
+            send_btn,
+            is_generating,
+        ]
+        question_box.submit(
+            fn=_on_stream_submit,
+            inputs=[question_box, active_lang, chatbot, is_generating],
+            outputs=stream_outputs,
+        )
+        send_btn.click(
+            fn=_on_stream_submit,
+            inputs=[question_box, active_lang, chatbot, is_generating],
+            outputs=stream_outputs,
+        )
+        for idx, btn in enumerate(suggestion_btns):
+            btn.click(
+                fn=_make_suggestion_handler(idx),
+                inputs=[active_lang, chatbot, is_generating],
+                outputs=stream_outputs,
+            )
+        new_chat_btn.click(
+            fn=_on_new_chat,
+            inputs=[],
+            outputs=stream_outputs,
+            show_progress="hidden",
+        )
+
+        nav_outputs = [chat_view, draft_view, nav_chat_btn, nav_draft_btn]
+        nav_chat_btn.click(
+            fn=lambda: _switch_view("chat"),
+            inputs=[],
+            outputs=nav_outputs,
+            show_progress="hidden",
+        )
+        nav_draft_btn.click(
+            fn=lambda: _switch_view("draft"),
+            inputs=[],
+            outputs=nav_outputs,
+            show_progress="hidden",
+        )
+
+        lang_outputs = [
+            active_lang,
+            lang_en_btn,
+            lang_hi_btn,
+            welcome_html,
+            *suggestion_btns,
+            question_box,
+            disclaimer_md,
+        ]
+        lang_en_btn.click(
+            fn=lambda: _switch_language("en"),
+            inputs=[],
+            outputs=lang_outputs,
+            show_progress="hidden",
+        )
+        lang_hi_btn.click(
+            fn=lambda: _switch_language("hi"),
+            inputs=[],
+            outputs=lang_outputs,
+            show_progress="hidden",
+        )
+
+        fee_status.change(
+            fn=handle_fee_status_change,
+            inputs=[fee_status],
+            outputs=[payment_details],
+        )
+        generate_draft_btn.click(
+            fn=handle_generate_rti_draft,
+            inputs=[
+                draft_lang,
+                applicant_name,
+                applicant_address,
+                applicant_contact,
+                public_authority,
+                pio_address,
+                draft_subject,
+                information_sought,
+                period_covered,
+                fee_status,
+                payment_details,
+                preferred_format,
+            ],
+            outputs=[draft_preview, draft_download, draft_status_md],
+        )
+        clear_draft_btn.click(
+            fn=handle_clear_rti_draft,
+            inputs=[],
+            outputs=[
+                draft_lang,
+                applicant_name,
+                applicant_address,
+                applicant_contact,
+                public_authority,
+                pio_address,
+                draft_subject,
+                information_sought,
+                period_covered,
+                fee_status,
+                payment_details,
+                preferred_format,
+                draft_preview,
+                draft_download,
+                draft_status_md,
+            ],
+        )
 
     return demo
 
 
 def main() -> int:
-    """Launch the dark-mode Gradio web server and close MongoDB cleanly on exit."""
+    """Launch the modern light/dark Gradio web server and close MongoDB on exit."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -1689,8 +2055,9 @@ def main() -> int:
             server_port=server_port,
             share=False,
             theme=build_dark_theme(),
-            css=_CUSTOM_CSS,
-            head=_FORCE_DARK_HEAD,
+            css_paths=[STYLES_PATH] if STYLES_PATH.is_file() else None,
+            head=build_head_html(),
+            footer_links=[],
         )
         return 0
     finally:

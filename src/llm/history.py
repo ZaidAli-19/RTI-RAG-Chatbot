@@ -109,8 +109,15 @@ def _is_excluded_assistant_turn(text: str) -> bool:
 
 
 def _strip_assistant_boilerplate(text: str) -> str:
-    """Strip UI-only footers, warnings, and disclaimers from assistant turns."""
-    lines = text.splitlines()
+    """Strip UI-only footers, warnings, inline sources, and disclaimers."""
+    # Remove collapsed per-message <details class="crg-inline-sources">...</details>.
+    without_details = re.sub(
+        r"<details\b[^>]*class=[\"'][^\"']*crg-inline-sources[^\"']*[\"'][^>]*>.*?</details>",
+        "",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    lines = without_details.splitlines()
     kept: list[str] = []
     in_sources_block = False
 

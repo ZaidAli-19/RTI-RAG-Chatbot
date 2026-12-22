@@ -533,8 +533,21 @@ class GradioAppBuildTests(unittest.TestCase):
         self.assertNotIn("fixed_500_100", joined)
         self.assertNotIn("chunking", joined)
         comp_types = {str(comp.get("type", "")) for comp in config.get("components", [])}
-        self.assertIn("sidebar", comp_types)
+        elem_ids = {
+            str(comp.get("props", {}).get("elem_id", ""))
+            for comp in config.get("components", [])
+        }
+        self.assertIn("crg-sidebar", elem_ids)
+        self.assertIn("crg-sidebar-toggle", elem_ids)
+        self.assertIn("crg-status-bar", elem_ids)
+        self.assertIn("crg-sources-accordion", elem_ids)
+        self.assertIn("accordion", comp_types)
         self.assertIn("chatbot", comp_types)
+        chatbot_comp = next(
+            comp for comp in config.get("components", []) if comp.get("type") == "chatbot"
+        )
+        self.assertTrue(chatbot_comp.get("props", {}).get("sanitize_html"))
+        self.assertTrue(chatbot_comp.get("props", {}).get("render_markdown"))
 
     def test_dark_theme_and_example_language_detection(self) -> None:
         theme = build_dark_theme()
