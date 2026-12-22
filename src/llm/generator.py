@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 
 from src.llm.gemini_client import DEFAULT_TEMPERATURE, GeminiClient
+from src.llm.history import normalize_conversation_history
 from src.llm.guardrails import (
     GuardrailResult,
     check_dispute_outcome_query,
@@ -250,6 +251,7 @@ class AnswerGenerator:
         *,
         language: Optional[str] = None,
         temperature: Optional[float] = None,
+        history: Optional[Sequence[Mapping[str, Any]]] = None,
     ) -> GeneratedAnswer:
         """Generate a structured `GeneratedAnswer` or short-circuit on refusal."""
         resolved_language = (
@@ -283,6 +285,9 @@ class AnswerGenerator:
         # Pre-LLM refusal short-circuit: never invoke Gemini on refused/empty results.
         if retrieval_response.is_refused or not retrieval_response.results:
             return _build_refusal_answer(retrieval_response, resolved_language)
+
+        # Normalize optional session history (consumed by Story 8.3 prompt context).
+        _sanitized_history = normalize_conversation_history(history)
 
         chunks = retrieval_response.results
         citations = _extract_citations(chunks)

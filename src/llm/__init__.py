@@ -9,6 +9,12 @@ from src.llm.gemini_client import (
     resolve_gemini_model,
 )
 from src.llm.generator import AnswerGenerator
+from src.llm.history import (
+    ALLOWED_HISTORY_ROLES,
+    DEFAULT_MAX_HISTORY_CHARS,
+    DEFAULT_MAX_HISTORY_TURNS,
+    normalize_conversation_history,
+)
 from src.llm.guardrails import (
     DISPUTE_OUTCOME_REFUSAL_EN,
     DISPUTE_OUTCOME_REFUSAL_HI,
@@ -52,9 +58,12 @@ from src.llm.prompts import (
 )
 
 __all__ = [
+    "ALLOWED_HISTORY_ROLES",
     "AnswerGenerator",
     "CitationInfo",
     "DEFAULT_GEMINI_MODEL",
+    "DEFAULT_MAX_HISTORY_CHARS",
+    "DEFAULT_MAX_HISTORY_TURNS",
     "DEFAULT_TEMPERATURE",
     "DEFAULT_TIMEOUT_SECONDS",
     "DISPUTE_OUTCOME_REFUSAL_EN",
@@ -90,6 +99,7 @@ __all__ = [
     "format_section_label",
     "format_unverified_number_warning",
     "is_not_found_response",
+    "normalize_conversation_history",
     "normalize_numerals",
     "resolve_gemini_model",
     "validate_language",

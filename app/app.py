@@ -19,7 +19,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
-from typing import Any, Callable, Optional, Protocol, Sequence
+from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 # Ensure imports of `src.*` and `app.*` work whether invoked via
 # `python app/app.py` or `python -m app.app`.
@@ -57,6 +57,7 @@ from src.llm import (
     check_dispute_outcome_query,
     check_prompt_injection,
     format_unverified_number_warning,
+    normalize_conversation_history,
 )
 from src.llm.generator import _build_guardrail_refusal_answer
 from src.retrieval import (
@@ -536,7 +537,13 @@ _default_pipeline: Optional["QueryPipeline"] = None
 class QueryPipeline(Protocol):
     """Protocol implemented by the live RAG pipeline and offline test doubles."""
 
-    def answer(self, question: str, language: str) -> GeneratedAnswer:
+    def answer(
+        self,
+        question: str,
+        language: str,
+        *,
+        history: Optional[Sequence[Mapping[str, Any]]] = None,
+    ) -> GeneratedAnswer:
         """Return a grounded `GeneratedAnswer` for `question` in `language`."""
 
 
@@ -639,11 +646,19 @@ class DefaultRAGPipeline:
         self._generator = generator
         self._top_k = top_k
 
-    def answer(self, question: str, language: str) -> GeneratedAnswer:
+    def answer(
+        self,
+        question: str,
+        language: str,
+        *,
+        history: Optional[Sequence[Mapping[str, Any]]] = None,
+    ) -> GeneratedAnswer:
         """Execute safety checks, retrieval, and grounded answer generation."""
         blocked = _run_pre_llm_guardrails(question, language)
         if blocked is not None:
             return blocked
+
+        sanitized_history = normalize_conversation_history(history)
 
         # Default language=None embeds Hindi queries directly against English chunks.
         retrieval_response = self._retriever.retrieve(
@@ -651,7 +666,11 @@ class DefaultRAGPipeline:
             top_k=self._top_k,
             language=None,
         )
-        return self._generator.generate(retrieval_response, language=language)
+        return self._generator.generate(
+            retrieval_response,
+            language=language,
+            history=sanitized_history,
+        )
 
 
 def build_default_pipeline() -> DefaultRAGPipeline:
@@ -930,18 +949,20 @@ def format_safe_error_message(exc: Exception, language: str = "en") -> str:
 def handle_query(
     question: str,
     language_label: str,
-    history: Optional[Sequence[dict[str, str]]],
+    history: Optional[Sequence[Mapping[str, Any]]],
     *,
     pipeline: Optional[QueryPipeline] = None,
     pipeline_factory: Callable[[], QueryPipeline] = get_default_pipeline,
-) -> tuple[list[dict[str, str]], str, str, str, str]:
+) -> tuple[list[dict[str, Any]], str, str, str, str]:
     """Process one chat turn cleanly and return updated Gradio component outputs.
 
     Returns:
         `(updated_history, citations_markdown, passages_markdown, status_markdown, input_text)`
     """
-    current_history: list[dict[str, str]] = [
-        {"role": msg["role"], "content": msg["content"]} for msg in (history or [])
+    current_history: list[dict[str, Any]] = [
+        {"role": msg["role"], "content": msg["content"]}
+        for msg in (history or [])
+        if isinstance(msg, Mapping) and "role" in msg and "content" in msg
     ]
 
     cleaned_question = question.strip() if isinstance(question, str) else ""
@@ -971,8 +992,13 @@ def handle_query(
         if blocked is not None:
             answer = blocked
         else:
+            prior_history = normalize_conversation_history(current_history)
             active_pipeline = pipeline if pipeline is not None else pipeline_factory()
-            answer = active_pipeline.answer(cleaned_question, language_code)
+            answer = active_pipeline.answer(
+                cleaned_question,
+                language_code,
+                history=prior_history,
+            )
     except Exception as exc:
         safe_message = format_safe_error_message(exc, language=language_code)
         current_history.append({"role": "user", "content": cleaned_question})

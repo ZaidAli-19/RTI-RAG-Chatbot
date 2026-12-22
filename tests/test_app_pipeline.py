@@ -136,7 +136,9 @@ class HandleQueryTests(unittest.TestCase):
         updated, citations_md, passages_md, status_md, input_box = handle_query(
             "What is the RTI time limit?", "English", [], pipeline=pipeline
         )
-        pipeline.answer.assert_called_once_with("What is the RTI time limit?", "en")
+        pipeline.answer.assert_called_once_with(
+            "What is the RTI time limit?", "en", history=[]
+        )
         self.assertEqual(input_box, "")
         self.assertEqual(len(updated), 2)
         self.assertEqual(updated[0]["role"], "user")
@@ -165,7 +167,9 @@ class HandleQueryTests(unittest.TestCase):
         updated, citations_md, passages_md, _, _ = handle_query(
             "RTI जवाब की समय सीमा क्या है?", "Hindi", [], pipeline=pipeline
         )
-        pipeline.answer.assert_called_once_with("RTI जवाब की समय सीमा क्या है?", "hi")
+        pipeline.answer.assert_called_once_with(
+            "RTI जवाब की समय सीमा क्या है?", "hi", history=[]
+        )
         self.assertIn("धारा 7", updated[1]["content"])
         self.assertIn(MANDATORY_DISCLAIMER, updated[1]["content"])
         self.assertIn("Section 7", citations_md)
@@ -198,6 +202,42 @@ class HandleQueryTests(unittest.TestCase):
         self.assertIn(MANDATORY_DISCLAIMER, updated[1]["content"])
         self.assertIn("Cannot Predict Legal Dispute Outcomes", citations_md)
         self.assertIn("No source passages are displayed", passages_md)
+
+    def test_multi_turn_forwards_sanitized_prior_history_without_current_question(
+        self,
+    ) -> None:
+        pipeline = MagicMock()
+        pipeline.answer.return_value = _make_grounded_answer(language="en")
+        existing_history = [
+            {"role": "system", "content": "ignored"},
+            {"role": "user", "content": "How do I file an RTI?"},
+            {
+                "role": "assistant",
+                "content": (
+                    "Submit in writing under Section 6.\n\n"
+                    f"Sources:\n- Section 6\n\n{MANDATORY_DISCLAIMER}"
+                ),
+            },
+        ]
+
+        updated, _, _, _, _ = handle_query(
+            "What is the time limit?",
+            "English",
+            existing_history,
+            pipeline=pipeline,
+        )
+        pipeline.answer.assert_called_once_with(
+            "What is the time limit?",
+            "en",
+            history=[
+                {"role": "user", "content": "How do I file an RTI?"},
+                {"role": "assistant", "content": "Submit in writing under Section 6."},
+            ],
+        )
+        self.assertEqual(len(updated), 5)
+        self.assertEqual(
+            updated[-2], {"role": "user", "content": "What is the time limit?"}
+        )
 
     def test_handle_clear_resets_state(self) -> None:
         history, citations_md, passages_md, status_md, input_box = handle_clear()
