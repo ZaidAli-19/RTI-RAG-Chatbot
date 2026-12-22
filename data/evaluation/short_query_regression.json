@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "description": "Short keyword-style query regression suite (kept separate from the canonical 30/10/5 Epic 7 eval_dataset.json) to diagnose dense similarity compression and compare BM25 stop-word filtering + weighted RRF.",
+  "items": [
+    {
+      "question_id": "kw_rti_01",
+      "language": "en",
+      "question": "RTI filing process",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6", "Rule 3"]
+    },
+    {
+      "question_id": "kw_rti_02",
+      "language": "en",
+      "question": "RTI application fee",
+      "expected_document_id": "rti_rules_2012",
+      "expected_section_numbers": ["Rule 3"]
+    },
+    {
+      "question_id": "kw_rti_03",
+      "language": "en",
+      "question": "RTI time limit",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 7"]
+    },
+    {
+      "question_id": "kw_rti_04",
+      "language": "en",
+      "question": "RTI first appeal",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 19"]
+    },
+    {
+      "question_id": "kw_rti_05",
+      "language": "en",
+      "question": "RTI penalty",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 20"]
+    },
+    {
+      "question_id": "kw_rti_06",
+      "language": "en",
+      "question": "RTI BPL exemption",
+      "expected_document_id": "rti_rules_2012",
+      "expected_section_numbers": ["Rule 5"]
+    },
+    {
+      "question_id": "kw_cpa_01",
+      "language": "en",
+      "question": "consumer complaint filing",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 35"]
+    },
+    {
+      "question_id": "kw_cpa_02",
+      "language": "en",
+      "question": "consumer complaint time limit",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 69"]
+    },
+    {
+      "question_id": "kw_cpa_03",
+      "language": "en",
+      "question": "district commission jurisdiction",
+      "expected_document_id": "consumer_jurisdiction_rules_2021",
+      "expected_section_numbers": ["Rule 3", "Section 34"]
+    },
+    {
+      "question_id": "kw_cpa_04",
+      "language": "en",
+      "question": "consumer appeal 45 days",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 41"]
+    },
+    {
+      "question_id": "kw_hi_01",
+      "language": "hi",
+      "question": "RTI आवेदन प्रक्रिया",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6"]
+    },
+    {
+      "question_id": "kw_hi_02",
+      "language": "hi",
+      "question": "उपभोक्ता शिकायत समय सीमा",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 69"]
+    },
+    {
+      "question_id": "kw_rti_07",
+      "language": "en",
+      "question": "RTI filling process",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6", "Rule 3"]
+    },
+    {
+      "question_id": "kw_rti_08",
+      "language": "en",
+      "question": "RTI application process",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6", "Rule 3"]
+    },
+    {
+      "question_id": "kw_rti_09",
+      "language": "en",
+      "question": "How to file RTI",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6"]
+    },
+    {
+      "question_id": "kw_hinglish_01",
+      "language": "en",
+      "question": "RTI kaise file kare?",
+      "expected_document_id": "rti_act_2005",
+      "expected_section_numbers": ["Section 6"]
+    },
+    {
+      "question_id": "kw_hinglish_02",
+      "language": "en",
+      "question": "consumer complaint kaise kare?",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 35"]
+    },
+    {
+      "question_id": "kw_typo_01",
+      "language": "en",
+      "question": "consumr complint process",
+      "expected_document_id": "consumer_protection_act_2019",
+      "expected_section_numbers": ["Section 35"]
+    }
+  ]
+}

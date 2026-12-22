@@ -456,6 +456,60 @@ class VectorRetrievalTests(unittest.TestCase):
                 refusal_message=None,
             )
 
+    def test_expand_legal_acronyms_improves_embedding_query_only(self) -> None:
+        from src.retrieval.models import expand_legal_acronyms
+
+        self.assertEqual(
+            expand_legal_acronyms("RTI filing process"),
+            "Right to Information (RTI) filing process",
+        )
+        self.assertEqual(
+            expand_legal_acronyms("How to file RTI under Right to Information Act?"),
+            "How to file RTI under Right to Information Act?",
+        )
+        self.assertEqual(
+            expand_legal_acronyms("CPA complaint fee"),
+            "Consumer Protection Act (CPA) complaint fee",
+        )
+        self.assertEqual(
+            expand_legal_acronyms("How do I renew my passport?"),
+            "How do I renew my passport?",
+        )
+
+        embedder = MagicMock()
+        embedder.embed_query.return_value = [0.2, 0.3, 0.4]
+        chunks_col = MagicMock()
+        chunks_col.aggregate.return_value = [
+            {
+                "chunk_id": "rti_7_0",
+                "document_id": "rti_act_2005",
+                "section_id": "rti_act_2005_sec_7",
+                "content": "The Public Information Officer shall provide information within thirty days.",
+                "chunk_index": 0,
+                "page_number": 8,
+                "language": "en",
+                "chunking_strategy": "section_based",
+                "score": 0.72,
+            }
+        ]
+        docs_col = MagicMock()
+        docs_col.find.return_value = [self.rti_doc]
+        secs_col = MagicMock()
+        secs_col.find.return_value = [self.rti_sec_7]
+
+        retriever = VectorRetriever(
+            embedding_client=embedder,
+            chunks_col=chunks_col,
+            documents_col=docs_col,
+            sections_col=secs_col,
+            similarity_threshold=0.68,
+        )
+        resp = retriever.retrieve("RTI filing process")
+        embedder.embed_query.assert_called_once_with(
+            "Right to Information (RTI) filing process"
+        )
+        self.assertEqual(resp.query, "RTI filing process")
+
     def test_missing_voyage_client_raises_actionable_import_error(self) -> None:
         retriever = VectorRetriever(
             chunks_col=MagicMock(),

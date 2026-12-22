@@ -9,8 +9,11 @@ Critical Refusal Safety:
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from typing import Optional, Sequence
+
+logger = logging.getLogger(__name__)
 
 from src.models._validation import require_non_empty_str, validate_int
 from src.retrieval.bm25_retriever import BM25Retriever
@@ -240,30 +243,71 @@ class HybridRetriever:
         )
         method_label = f"hybrid_{fusion_method}"
 
-        # Always gate on the dense Atlas cosine score before running or fusing BM25.
+        # Resolve the dense Atlas cosine threshold up front without using RRF alone.
+        raw_default_threshold = getattr(self.vector_retriever, "similarity_threshold", None)
+        resolved_threshold: Optional[float] = (
+            similarity_threshold
+            if similarity_threshold is not None
+            else (
+                float(raw_default_threshold)
+                if isinstance(raw_default_threshold, (int, float))
+                and not isinstance(raw_default_threshold, bool)
+                else None
+            )
+        )
+
+        # Collect both dense and BM25 candidates before the final relevance decision
+        # so both signals are measured and logged, while still gating strictly on
+        # the Atlas dense cosine score (never on rank-based RRF scores alone).
         dense_response = self.vector_retriever.retrieve(
             cleaned_query,
             top_k=resolved_candidate_k,
-            similarity_threshold=similarity_threshold,
+            similarity_threshold=0.0,
             language=language,
             document_id=document_id,
         )
-        if dense_response.is_refused:
-            return RetrievalResponse(
-                query=cleaned_query,
-                results=[],
-                max_score=dense_response.max_score,
-                threshold=dense_response.threshold,
-                is_refused=True,
-                refusal_message=dense_response.refusal_message,
-                retrieval_method=method_label,
-            )
-
         bm25_results = self.bm25_retriever.retrieve(
             cleaned_query,
             top_k=resolved_candidate_k,
             document_id=document_id,
         )
+        max_bm25 = max((c.score for c in bm25_results), default=0.0)
+
+        effective_threshold = (
+            resolved_threshold
+            if resolved_threshold is not None
+            else dense_response.threshold
+        )
+        is_refused = (
+            dense_response.is_refused
+            or not dense_response.results
+            or dense_response.max_score < effective_threshold
+        )
+        if is_refused:
+            refusal_message = dense_response.refusal_message or getattr(
+                self.vector_retriever,
+                "refusal_message",
+                "not found in the documents",
+            )
+            logger.info(
+                "retrieval method=%s refused=True max_dense=%.4f max_bm25=%.4f "
+                "threshold=%.2f dense_hits=%d bm25_hits=%d",
+                method_label,
+                dense_response.max_score,
+                max_bm25,
+                effective_threshold,
+                len(dense_response.results),
+                len(bm25_results),
+            )
+            return RetrievalResponse(
+                query=cleaned_query,
+                results=[],
+                max_score=dense_response.max_score,
+                threshold=effective_threshold,
+                is_refused=True,
+                refusal_message=refusal_message,
+                retrieval_method=method_label,
+            )
 
         if fusion_method == "rrf":
             fused = reciprocal_rank_fusion(
@@ -283,11 +327,22 @@ class HybridRetriever:
                 top_k=validated_top_k,
             )
 
+        logger.info(
+            "retrieval method=%s refused=False max_dense=%.4f max_bm25=%.4f "
+            "threshold=%.2f dense_hits=%d bm25_hits=%d returned=%d",
+            method_label,
+            dense_response.max_score,
+            max_bm25,
+            effective_threshold,
+            len(dense_response.results),
+            len(bm25_results),
+            len(fused),
+        )
         return RetrievalResponse(
             query=cleaned_query,
             results=fused,
             max_score=dense_response.max_score,
-            threshold=dense_response.threshold,
+            threshold=effective_threshold,
             is_refused=False,
             refusal_message=None,
             retrieval_method=method_label,

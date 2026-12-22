@@ -12,6 +12,7 @@ from app.app import (
     _detect_example_language,
     build_app,
     build_dark_theme,
+    classify_error,
     format_assistant_message,
     format_citations_markdown,
     format_passages_markdown,
@@ -20,7 +21,10 @@ from app.app import (
     handle_query,
     resolve_language_code,
 )
+from pymongo.errors import ServerSelectionTimeoutError
+
 from src.database.mongodb_client import MongoDBConnectionError
+from src.embeddings.voyage_client import VoyageEmbeddingError
 from src.llm import (
     CitationInfo,
     GUARDRAIL_FLAG_DISPUTE_OUTCOME,
@@ -429,6 +433,89 @@ class SafeErrorHandlingTests(unittest.TestCase):
         self.assertIn("MONGODB_URI", hi_msg)
         self.assertEqual(hi_msg.count(HINDI_DISCLAIMER_NOTE), 1)
         self.assertEqual(hi_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+
+    def test_classify_and_format_all_error_categories(self) -> None:
+        # HTTP 429 / Voyage rate limit (wrapped cause and message detection)
+        class _FakeRateLimitError(Exception):
+            http_status = 429
+
+        rl_exc = VoyageEmbeddingError("Rate limit exceeded: RateLimitError")
+        rl_exc.__cause__ = _FakeRateLimitError("429")
+        self.assertEqual(classify_error(rl_exc), "rate_limit")
+        rl_msg = format_safe_error_message(rl_exc, "en")
+        self.assertIn("Too many requests", rl_msg)
+        self.assertNotIn("RateLimitError", rl_msg)
+        self.assertEqual(rl_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+
+        # Gemini timeout
+        to_exc = GeminiGenerationError("timed out")
+        to_exc.__cause__ = TimeoutError("read timeout")
+        self.assertEqual(classify_error(to_exc), "timeout")
+        to_msg = format_safe_error_message(to_exc, "en")
+        self.assertIn("timed out", to_msg.lower())
+
+        # Raw PyMongo ServerSelectionTimeoutError (must classify as database, not timeout)
+        db_exc = ServerSelectionTimeoutError("SSL handshake failed: secret-host")
+        self.assertEqual(classify_error(db_exc), "database")
+        db_msg = format_safe_error_message(db_exc, "en")
+        self.assertIn("document database", db_msg)
+        self.assertNotIn("secret-host", db_msg)
+
+        # Voyage non-429 service failure
+        emb_exc = VoyageEmbeddingError("Voyage AI failed: APIConnectionError")
+        self.assertEqual(classify_error(emb_exc), "embedding_service")
+        self.assertIn("search service", format_safe_error_message(emb_exc, "en").lower())
+
+        # Generic ConnectionError
+        conn_exc = ConnectionError("connection reset by peer")
+        self.assertEqual(classify_error(conn_exc), "external_service")
+        self.assertIn("external service", format_safe_error_message(conn_exc, "en").lower())
+
+        # Unexpected exception
+        unk_exc = RuntimeError("internal bug")
+        self.assertEqual(classify_error(unk_exc), "unexpected")
+        self.assertIn("Something went wrong", format_safe_error_message(unk_exc, "en"))
+
+    def test_not_found_refusal_avoids_redundant_heading_and_body(self) -> None:
+        for reason in (
+            REFUSAL_REASON_LOW_SIMILARITY,
+            REFUSAL_REASON_INSUFFICIENT_CONTEXT,
+        ):
+            with self.subTest(reason=reason):
+                en_ans = GeneratedAnswer(
+                    answer=f"{NOT_FOUND_MESSAGE}\n\n{MANDATORY_DISCLAIMER}",
+                    language="en",
+                    is_refused=True,
+                    refusal_reason=reason,
+                )
+                en_msg = format_assistant_message(en_ans)
+                self.assertNotIn("**Not Found in Indexed Documents**", en_msg)
+                self.assertNotIn("**Insufficient Source Context**", en_msg)
+                self.assertIn(NOT_FOUND_MESSAGE, en_msg.lower())
+                self.assertEqual(en_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+
+                hi_ans = GeneratedAnswer(
+                    answer=f"{NOT_FOUND_MESSAGE}\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}",
+                    language="hi",
+                    is_refused=True,
+                    refusal_reason=reason,
+                )
+                hi_msg = format_assistant_message(hi_ans)
+                self.assertNotIn("**दस्तावेज़ों में उपलब्ध नहीं**", hi_msg)
+                self.assertIn(NOT_FOUND_MESSAGE, hi_msg.lower())
+                self.assertEqual(hi_msg.count(HINDI_DISCLAIMER_NOTE), 1)
+                self.assertEqual(hi_msg.lower().count(MANDATORY_DISCLAIMER.lower()), 1)
+
+    def test_handle_query_logs_error_category_without_leaking_secrets(self) -> None:
+        pipeline = MagicMock()
+        pipeline.answer.side_effect = VoyageEmbeddingError("RateLimitError SECRET_KEY")
+        with self.assertLogs("app.app", level="ERROR") as captured:
+            updated, *_ = handle_query(
+                "RTI filing process", "English", [], pipeline=pipeline
+            )
+        self.assertIn("Too many requests", updated[1]["content"])
+        self.assertNotIn("SECRET_KEY", updated[1]["content"])
+        self.assertTrue(any("category=rate_limit" in line for line in captured.output))
 
 
 class GradioAppBuildTests(unittest.TestCase):

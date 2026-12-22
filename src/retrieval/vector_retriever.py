@@ -29,6 +29,7 @@ from src.models._validation import (
 from src.retrieval.models import (
     RetrievalResponse,
     RetrievedChunk,
+    expand_legal_acronyms,
     validate_finite_float,
 )
 
@@ -37,10 +38,13 @@ DEFAULT_CHUNKING_STRATEGY: str = "section_based"
 DEFAULT_REFUSAL_MESSAGE: str = "not found in the documents"
 DEFAULT_TOP_K: int = 5
 DEFAULT_NUM_CANDIDATES: int = 50
-# Conservative initial placeholder on Atlas's [0, 1] cosine scale:
-# (1 + cos(a, b)) / 2 = 0.70 corresponds to raw cosine similarity 0.40.
-# Tune empirically in notebooks/03_embedding_retrieval.ipynb & 04_evaluation.ipynb.
-DEFAULT_SIMILARITY_THRESHOLD: float = 0.70
+# Empirically calibrated on Atlas's [0, 1] cosine scale using the 40-query
+# Epic 7 EN/HI benchmark (30 answerable + 10 unanswerable):
+#   - 0/30 (0%) false refusal rate (fixes short queries like "How do I file an RTI?").
+#   - 8/10 (80%) pre-LLM refusal on off-topic queries; 10/10 (100%) end-to-end
+#     refusal when paired with Gemini's strict grounding check.
+# Override anytime via the `SIMILARITY_THRESHOLD` environment variable.
+DEFAULT_SIMILARITY_THRESHOLD: float = 0.68
 
 
 class QueryEmbedder(Protocol):
@@ -330,7 +334,8 @@ class VectorRetriever:
             else validate_optional_str(language, "language")
         )
 
-        query_vector = self._get_embedding_client().embed_query(cleaned_query)
+        embedding_query = expand_legal_acronyms(cleaned_query)
+        query_vector = self._get_embedding_client().embed_query(embedding_query)
         pipeline = build_vector_search_pipeline(
             query_vector,
             top_k=validated_top_k,

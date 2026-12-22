@@ -132,6 +132,19 @@ class RewriteGateTests(unittest.TestCase):
         self.assertFalse(needs_query_rewrite("RTI filing fee?", history))
         self.assertFalse(
             needs_query_rewrite(
+                "How do I file an RTI application and where should I submit it?",
+                history,
+            )
+        )
+        self.assertFalse(
+            needs_query_rewrite(
+                "Where do I file a consumer complaint and what documents should accompany it?",
+                history,
+            )
+        )
+        self.assertFalse(needs_query_rewrite("How do I file an RTI?", history))
+        self.assertFalse(
+            needs_query_rewrite(
                 "How much is the RTI filing fee?",
                 history,
             )
@@ -142,6 +155,16 @@ class RewriteGateTests(unittest.TestCase):
                 _hindi_rti_history(),
             )
         )
+
+    def test_still_rewrites_contextual_it_and_demonstrative_followups(self) -> None:
+        history = _rti_history()
+        for q in (
+            "How long does it take to get a reply?",
+            "Is that free for BPL under RTI?",
+            "What if it costs ₹15 lakh?",
+        ):
+            with self.subTest(query=q):
+                self.assertTrue(needs_query_rewrite(q, history))
 
     def test_skips_blocked_guardrail_queries(self) -> None:
         history = _consumer_history()

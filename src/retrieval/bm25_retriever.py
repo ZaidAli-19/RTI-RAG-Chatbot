@@ -30,7 +30,20 @@ from src.retrieval.models import RetrievedChunk, validate_finite_float
 _LEGAL_TOKEN_RE = re.compile(r"(?:[^\W_]|[\u0900-\u097f])+", re.UNICODE)
 
 
-def tokenize_legal_text(text: str) -> list[str]:
+# Standard English function words stripped from BM25 indexing/queries so
+# informal phrasing ("how", "do", "i", "the", "of") does not distort RRF ranks.
+ENGLISH_STOP_WORDS: frozenset[str] = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
+        "for", "from", "how", "i", "in", "is", "it", "its", "many", "may", "me",
+        "my", "of", "on", "or", "should", "shall", "that", "the", "their",
+        "this", "to", "under", "was", "what", "when", "where", "which", "who",
+        "will", "with", "would",
+    }
+)
+
+
+def tokenize_legal_text(text: str, *, remove_stopwords: bool = False) -> list[str]:
     """Tokenize legal text while preserving numbers, section IDs, and Devanagari.
 
     Examples:
@@ -39,7 +52,10 @@ def tokenize_legal_text(text: str) -> list[str]:
     """
     if not isinstance(text, str):
         raise ValueError("'text' must be a string.")
-    return _LEGAL_TOKEN_RE.findall(text.lower())
+    tokens = _LEGAL_TOKEN_RE.findall(text.lower())
+    if remove_stopwords:
+        return [tok for tok in tokens if tok not in ENGLISH_STOP_WORDS]
+    return tokens
 
 
 def _as_dict(record: Any) -> dict[str, Any]:
@@ -65,6 +81,7 @@ class BM25Retriever:
         sections_by_id: Optional[Mapping[str, Any]] = None,
         k1: float = 1.5,
         b: float = 0.75,
+        remove_stopwords: bool = True,
     ) -> None:
         self._chunks = list(chunks)
         if not self._chunks:
@@ -72,6 +89,7 @@ class BM25Retriever:
 
         self.k1 = validate_finite_float(k1, "k1", min_value=0.0)
         self.b = validate_finite_float(b, "b", min_value=0.0, max_value=1.0)
+        self.remove_stopwords = bool(remove_stopwords)
 
         self._documents_by_id: Optional[dict[str, dict[str, Any]]] = (
             {doc_id: _as_dict(doc) for doc_id, doc in documents_by_id.items()}
@@ -85,7 +103,8 @@ class BM25Retriever:
         )
 
         self._tokenized_corpus: list[list[str]] = [
-            tokenize_legal_text(chunk.content) for chunk in self._chunks
+            tokenize_legal_text(chunk.content, remove_stopwords=self.remove_stopwords)
+            for chunk in self._chunks
         ]
         if not any(self._tokenized_corpus):
             raise ValueError(
@@ -237,7 +256,9 @@ class BM25Retriever:
         validated_top_k = validate_int(top_k, "top_k", min_value=1)
         resolved_doc_id = validate_optional_str(document_id, "document_id")
 
-        query_tokens = tokenize_legal_text(cleaned_query)
+        query_tokens = tokenize_legal_text(
+            cleaned_query, remove_stopwords=self.remove_stopwords
+        )
         if not query_tokens:
             return []
 

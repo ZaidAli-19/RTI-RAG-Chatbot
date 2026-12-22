@@ -8,9 +8,32 @@ These dataclasses provide a single contract consumed across Epic 4
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
+
+_RTI_ACRONYM_RE = re.compile(r"\bRTI\b", re.IGNORECASE)
+_CPA_ACRONYM_RE = re.compile(r"\bCPA\b", re.IGNORECASE)
+
+
+def expand_legal_acronyms(query: str) -> str:
+    """Expand standard domain acronyms for dense retrieval against formal statutes.
+
+    Official Acts spell out "Right to Information" rather than "RTI", so
+    expanding the acronym before embedding dramatically improves recall on short
+    keyword queries (e.g., "RTI filing process", "RTI time limit", "How to file RTI").
+    Does not alter queries sent to BM25 or displayed to users.
+    """
+    if not isinstance(query, str):
+        return query
+    expanded = query
+    lowered = expanded.lower()
+    if _RTI_ACRONYM_RE.search(expanded) and "right to information" not in lowered:
+        expanded = _RTI_ACRONYM_RE.sub("Right to Information (RTI)", expanded)
+    if _CPA_ACRONYM_RE.search(expanded) and "consumer protection" not in lowered:
+        expanded = _CPA_ACRONYM_RE.sub("Consumer Protection Act (CPA)", expanded)
+    return expanded
 
 from src.models._validation import (
     parse_datetime,

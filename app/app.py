@@ -14,12 +14,15 @@ Architecture:
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import tempfile
 import threading
 from dataclasses import is_dataclass, replace
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 # Ensure imports of `src.*` and `app.*` work whether invoked via
@@ -38,11 +41,18 @@ from app.rti_draft import (
     resolve_fee_status,
 )
 
+from pymongo.errors import (
+    ConnectionFailure,
+    PyMongoError,
+    ServerSelectionTimeoutError,
+)
+
 from src.config import get_required_env
 from src.database.mongodb_client import (
     MongoDBConnectionError,
     close_mongo_client,
 )
+from src.embeddings.voyage_client import VoyageEmbeddingClient, VoyageEmbeddingError
 from src.llm import (
     AnswerGenerator,
     CitationInfo,
@@ -81,7 +91,7 @@ LANGUAGE_MAP: dict[str, str] = {
     "hindi": "hi",
 }
 
-DEFAULT_RETRIEVAL_MODE: str = "vector"
+DEFAULT_RETRIEVAL_MODE: str = "hybrid"
 VALID_RETRIEVAL_MODES: frozenset[str] = frozenset({"vector", "hybrid"})
 
 DEFAULT_CITATIONS_PLACEHOLDER: str = (
@@ -667,6 +677,7 @@ class DefaultRAGPipeline:
 
         sanitized_history = normalize_conversation_history(history)
         retrieval_query = question
+        was_rewritten = False
         if self._query_rewriter is not None:
             rewrite_result = self._query_rewriter.rewrite(
                 question,
@@ -674,12 +685,24 @@ class DefaultRAGPipeline:
                 language=language,
             )
             retrieval_query = rewrite_result.rewritten_query
+            was_rewritten = rewrite_result.was_rewritten
 
         # Default language=None embeds Hindi queries directly against English chunks.
         retrieval_response = self._retriever.retrieve(
             retrieval_query,
             top_k=self._top_k,
             language=None,
+        )
+        logger.info(
+            "pipeline_turn lang=%s mode=%s rewritten=%s max_score=%.4f "
+            "threshold=%.2f refused=%s chunks=%d",
+            language,
+            getattr(retrieval_response, "retrieval_method", "unknown"),
+            was_rewritten,
+            getattr(retrieval_response, "max_score", 0.0),
+            getattr(retrieval_response, "threshold", 0.0),
+            getattr(retrieval_response, "is_refused", False),
+            len(getattr(retrieval_response, "results", [])),
         )
 
         # Keep generation anchored on the citizen's original phrasing.
@@ -704,6 +727,9 @@ def build_default_pipeline() -> DefaultRAGPipeline:
     threshold = _resolve_similarity_threshold()
 
     vector_retriever = VectorRetriever(
+        # Interactive chat uses max_retries=0 to avoid duplicate API calls or
+        # multi-minute waits when free-tier Voyage AI (3 RPM) returns HTTP 429.
+        embedding_client=VoyageEmbeddingClient(max_retries=0),
         chunking_strategy=DEFAULT_CHUNKING_STRATEGY,
         default_language=None,
         similarity_threshold=threshold,
@@ -713,13 +739,28 @@ def build_default_pipeline() -> DefaultRAGPipeline:
             chunking_strategy=DEFAULT_CHUNKING_STRATEGY,
             language=None,
         )
-        retriever: Any = HybridRetriever(vector_retriever, bm25_retriever)
+        # Favor Voyage dense semantics while letting stop-word-filtered BM25
+        # boost exact statutory identifiers, numbers, and rules in RRF fusion.
+        retriever: Any = HybridRetriever(
+            vector_retriever,
+            bm25_retriever,
+            dense_weight=1.0,
+            bm25_weight=0.2,
+        )
     else:
         retriever = vector_retriever
 
-    gemini_client = GeminiClient()
+    gemini_client = GeminiClient(max_retries=1, rate_limit_backoff_seconds=2.0)
     query_rewriter = ContextualQueryRewriter(gemini_client=gemini_client)
     generator = AnswerGenerator(gemini_client=gemini_client)
+    logger.info(
+        "Initialized pipeline: retrieval_mode=%s similarity_threshold=%.2f "
+        "chunking_strategy=%s query_rewriting=%s",
+        mode,
+        threshold,
+        DEFAULT_CHUNKING_STRATEGY,
+        query_rewriter._is_enabled(),
+    )
     return DefaultRAGPipeline(
         retriever,
         generator,
@@ -917,19 +958,114 @@ def format_passages_markdown(answer: GeneratedAnswer) -> str:
     return "\n\n".join(parts)
 
 
+def _iter_exception_chain(exc: BaseException) -> list[BaseException]:
+    """Walk `exc` and its `__cause__` / `__context__` chain safely."""
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: Optional[BaseException] = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    return chain
+
+
+def classify_error(exc: Exception) -> str:
+    """Classify runtime exceptions into clear user-facing error categories."""
+    if isinstance(exc, ValueError):
+        return "configuration"
+
+    chain = _iter_exception_chain(exc)
+
+    # Rate limits (HTTP 429 / Voyage / Gemini quota windows).
+    for item in chain:
+        status = getattr(item, "code", None) or getattr(item, "http_status", None) or getattr(item, "status_code", None)
+        type_name = type(item).__name__.lower()
+        msg = str(item).lower()
+        if (
+            status == 429
+            or "ratelimit" in type_name
+            or any(
+                m in msg
+                for m in (
+                    "ratelimiterror",
+                    "rate limit",
+                    "too many requests",
+                    "resource_exhausted",
+                    "http 429",
+                )
+            )
+        ):
+            return "rate_limit"
+
+    # Timeouts (must precede generic network/service checks).
+    for item in chain:
+        type_name = type(item).__name__.lower()
+        msg = str(item).lower()
+        if (
+            isinstance(item, TimeoutError)
+            and not isinstance(item, ServerSelectionTimeoutError)
+            or "timeout" in type_name
+            and not isinstance(item, ServerSelectionTimeoutError)
+            or any(m in msg for m in ("timed out", "deadline exceeded", "read timeout", "connect timeout"))
+        ):
+            if not isinstance(item, (MongoDBConnectionError, PyMongoError)):
+                return "timeout"
+
+    # Database connection / query failures (includes raw PyMongo errors).
+    for item in chain:
+        if isinstance(
+            item,
+            (MongoDBConnectionError, PyMongoError, ServerSelectionTimeoutError, ConnectionFailure),
+        ):
+            return "database"
+
+    # External embedding / generation service failures.
+    if isinstance(exc, VoyageEmbeddingError):
+        return "embedding_service"
+    if isinstance(exc, GeminiGenerationError):
+        return "generation_service"
+    for item in chain:
+        if isinstance(item, ConnectionError):
+            return "external_service"
+
+    return "unexpected"
+
+
+def _append_disclaimers(message: str, language: str) -> str:
+    """Append required disclaimer(s) exactly once to a safe user-facing message."""
+    if language == "hi":
+        return f"{message}\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
+    return f"{message}\n\n{MANDATORY_DISCLAIMER}"
+
+
 def format_assistant_message(answer: GeneratedAnswer) -> str:
     """Format `GeneratedAnswer` into the chat bubble markdown string."""
     parts: list[str] = []
-
-    if answer.is_refused:
-        title, _ = _format_refusal_label(answer.refusal_reason, answer.language)
-        parts.append(f"**{title}**")
 
     disclaimer = answer.disclaimer or MANDATORY_DISCLAIMER
     body = strip_disclaimer_occurrences(answer.answer)
     if disclaimer != MANDATORY_DISCLAIMER:
         body = body.replace(disclaimer, "").strip()
-    if body:
+
+    if answer.is_refused:
+        if answer.refusal_reason in {
+            REFUSAL_REASON_LOW_SIMILARITY,
+            REFUSAL_REASON_INSUFFICIENT_CONTEXT,
+        }:
+            # Avoid redundant bold heading + raw "not found in the documents" line.
+            if answer.language == "hi":
+                parts.append(
+                    "दस्तावेज़ों में यह जानकारी उपलब्ध नहीं है (not found in the documents)।"
+                )
+            else:
+                parts.append("This information was not found in the documents.")
+        else:
+            title, _ = _format_refusal_label(answer.refusal_reason, answer.language)
+            parts.append(f"**{title}**")
+            if body:
+                parts.append(body)
+    elif body:
         parts.append(body)
 
     if not answer.is_refused and _has_unverified_numbers(answer):
@@ -957,64 +1093,81 @@ def format_safe_error_message(exc: Exception, language: str = "en") -> str:
     Never returns raw tracebacks, MongoDB URIs, API keys, or arbitrary
     exception text that might embed credentials.
     """
-    if isinstance(exc, ValueError):
+    category = classify_error(exc)
+
+    if category == "configuration":
         missing = _check_missing_env_vars()
         if missing:
             names = ", ".join(missing)
-            if language == "hi":
-                return (
-                    f"सेवा कॉन्फ़िगरेशन अधूरा है। अनुपलब्ध पर्यावरण चर: **{names}**। "
-                    "कृपया `.env` कॉन्फ़िगर करें और ऐप को पुनः प्रारंभ करें।"
-                    f"\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
-                )
-            return (
-                f"Service configuration is incomplete. Missing environment "
-                f"variable(s): **{names}**. Please configure `.env` and restart "
-                f"the app.\n\n{MANDATORY_DISCLAIMER}"
+            msg = (
+                f"सेवा कॉन्फ़िगरेशन अधूरा है। अनुपलब्ध पर्यावरण चर: **{names}**। "
+                "कृपया `.env` कॉन्फ़िगर करें और ऐप को पुनः प्रारंभ करें।"
+                if language == "hi"
+                else f"Service configuration is incomplete. Missing environment "
+                f"variable(s): **{names}**. Please configure `.env` and restart the app."
             )
-        if language == "hi":
-            return (
-                "सेवा कॉन्फ़िगरेशन या इनपुट में समस्या आई। कृपया `.env` सेटिंग्स जाँचें "
-                f"और पुनः प्रयास करें।\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
-            )
-        return (
-            "There is a configuration or request validation issue. Please verify "
-            f"your local setup and try again.\n\n{MANDATORY_DISCLAIMER}"
+            return _append_disclaimers(msg, language)
+        msg = (
+            "सेवा कॉन्फ़िगरेशन या इनपुट में समस्या आई। कृपया `.env` सेटिंग्स जाँचें और पुनः प्रयास करें।"
+            if language == "hi"
+            else "There is a configuration or request validation issue. Please verify your local setup and try again."
         )
+        return _append_disclaimers(msg, language)
 
-    if isinstance(exc, MongoDBConnectionError):
-        if language == "hi":
-            return (
-                "डेटाबेस से कनेक्ट करने में अभी समस्या आ रही है। कृपया नेटवर्क और "
-                "कॉन्फ़िगरेशन जाँचकर थोड़ी देर बाद पुनः प्रयास करें।"
-                f"\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
-            )
-        return (
-            "Unable to reach the document database right now. Please check network "
-            "connectivity and database configuration, then try again."
-            f"\n\n{MANDATORY_DISCLAIMER}"
+    if category == "rate_limit":
+        msg = (
+            "अभी अनुरोध सीमा (rate limit) पूरी हो गई है। कृपया लगभग एक मिनट प्रतीक्षा करें और पुनः प्रयास करें।"
+            if language == "hi"
+            else "Too many requests were sent in a short time. Please wait a minute and try again."
         )
+        return _append_disclaimers(msg, language)
 
-    if isinstance(exc, GeminiGenerationError):
-        if language == "hi":
-            return (
-                "उत्तर तैयार करने वाली सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद "
-                f"पुनः प्रयास करें।\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
-            )
-        return (
-            "The answer generation service is temporarily unavailable. Please try "
-            f"again shortly.\n\n{MANDATORY_DISCLAIMER}"
+    if category == "timeout":
+        msg = (
+            "बाहरी सेवा से उत्तर मिलने में समय समाप्त हो गया। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+            if language == "hi"
+            else "The request timed out while waiting for an external service. Please try again."
         )
+        return _append_disclaimers(msg, language)
 
-    if language == "hi":
-        return (
-            "आपका अनुरोध संसाधित करते समय एक तकनीकी समस्या आई। कृपया थोड़ी देर बाद "
-            f"पुनः प्रयास करें।\n\n{HINDI_DISCLAIMER_NOTE}\n\n{MANDATORY_DISCLAIMER}"
+    if category == "database":
+        msg = (
+            "दस्तावेज़ डेटाबेस से अभी संपर्क नहीं हो पा रहा है। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+            if language == "hi"
+            else "Unable to reach the document database right now. Please try again shortly."
         )
-    return (
-        "Something went wrong while processing your question. Please try again "
-        f"shortly.\n\n{MANDATORY_DISCLAIMER}"
+        return _append_disclaimers(msg, language)
+
+    if category == "embedding_service":
+        msg = (
+            "खोज (embedding) सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+            if language == "hi"
+            else "The search service is temporarily unavailable. Please try again shortly."
+        )
+        return _append_disclaimers(msg, language)
+
+    if category == "generation_service":
+        msg = (
+            "उत्तर तैयार करने वाली सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+            if language == "hi"
+            else "The answer generation service is temporarily unavailable. Please try again shortly."
+        )
+        return _append_disclaimers(msg, language)
+
+    if category == "external_service":
+        msg = (
+            "एक आवश्यक बाहरी सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+            if language == "hi"
+            else "An external service is temporarily unavailable. Please try again shortly."
+        )
+        return _append_disclaimers(msg, language)
+
+    msg = (
+        "आपका अनुरोध संसाधित करते समय एक तकनीकी समस्या आई। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+        if language == "hi"
+        else "Something went wrong while processing your question. Please try again shortly."
     )
+    return _append_disclaimers(msg, language)
 
 
 def handle_query(
@@ -1071,6 +1224,22 @@ def handle_query(
                 history=prior_history,
             )
     except Exception as exc:
+        error_category = classify_error(exc)
+        if error_category == "unexpected":
+            logger.exception(
+                "query_error category=%s lang=%s type=%s",
+                error_category,
+                language_code,
+                type(exc).__name__,
+            )
+        else:
+            logger.error(
+                "query_error category=%s lang=%s type=%s cause=%s",
+                error_category,
+                language_code,
+                type(exc).__name__,
+                type(exc.__cause__).__name__ if exc.__cause__ else "None",
+            )
         safe_message = format_safe_error_message(exc, language=language_code)
         current_history.append({"role": "user", "content": cleaned_question})
         current_history.append({"role": "assistant", "content": safe_message})
@@ -1496,6 +1665,10 @@ def build_app(
 
 def main() -> int:
     """Launch the dark-mode Gradio web server and close MongoDB cleanly on exit."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
     missing = _check_missing_env_vars()
     if missing:
         names = ", ".join(missing)

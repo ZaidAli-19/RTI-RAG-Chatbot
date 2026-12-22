@@ -44,10 +44,14 @@ _DOMAIN_ANCHOR_RE = re.compile(
 )
 
 # Anaphoric pronouns / demonstratives requiring prior context to resolve.
-_EN_PRONOUN_RE = re.compile(
-    r"\b(?:it|its|that|this|they|them|their|theirs|those|these|there|same)\b",
+# Third-person singular object pronouns ("it" / "its") are handled separately
+# so longer standalone domain-anchored questions (e.g., "How do I file an RTI
+# application and where should I submit it?") are not rewritten unnecessarily.
+_EN_CONTEXT_PRONOUN_RE = re.compile(
+    r"\b(?:that|this|they|them|their|theirs|those|these|there|same)\b",
     re.IGNORECASE,
 )
+_EN_IT_PRONOUN_RE = re.compile(r"\b(?:it|its)\b", re.IGNORECASE)
 _HI_PRONOUN_TOKENS: tuple[str, ...] = (
     "उसका",
     "उसकी",
@@ -147,11 +151,19 @@ def needs_query_rewrite(
     if _EN_CONTINUATION_RE.search(cleaned) or _HI_CONTINUATION_RE.search(cleaned):
         return True
 
-    if _EN_PRONOUN_RE.search(cleaned) or _HI_PRONOUN_RE.search(cleaned):
-        return True
-
     has_anchor = bool(_DOMAIN_ANCHOR_RE.search(cleaned))
     word_count = len(_WORD_SPLIT_RE.findall(cleaned))
+
+    if _EN_CONTEXT_PRONOUN_RE.search(cleaned) or _HI_PRONOUN_RE.search(cleaned):
+        return True
+
+    if _EN_IT_PRONOUN_RE.search(cleaned):
+        # Skip rewrite only when "it"/"its" is clearly intra-sentence inside a
+        # standalone, domain-anchored question (e.g., "How do I file an RTI
+        # application and where should I submit it?").
+        if not (has_anchor and word_count >= 7):
+            return True
+
     if word_count <= 6 and not has_anchor:
         return True
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import src.retrieval as retrieval_pkg
 from src.models.document_chunk import DocumentChunk
@@ -168,6 +168,12 @@ class HybridRetrievalTests(unittest.TestCase):
         )
         hi_tokens = tokenize_legal_text("आरटीआई धारा 6 के तहत 30 दिन")
         self.assertEqual(hi_tokens, ["आरटीआई", "धारा", "6", "के", "तहत", "30", "दिन"])
+        self.assertEqual(
+            tokenize_legal_text(
+                "How do I file the RTI application?", remove_stopwords=True
+            ),
+            ["file", "rti", "application"],
+        )
 
         with self.assertRaises(ValueError):
             tokenize_legal_text(123)  # type: ignore[arg-type]
@@ -358,6 +364,42 @@ class HybridRetrievalTests(unittest.TestCase):
         self.assertAlmostEqual(resp.max_score, 0.52)
         self.assertEqual(resp.threshold, 0.70)
         self.assertEqual(resp.refusal_message, DEFAULT_REFUSAL_MESSAGE)
+        self.assertEqual(resp.retrieval_method, "hybrid_rrf")
+
+    def test_hybrid_retriever_runs_both_signals_before_dense_threshold_refusal(self) -> None:
+        dense_hits = [self._make_retrieved("rti_6_0", 0.65, method="vector")]
+        vector_mock = MagicMock()
+        vector_mock.similarity_threshold = 0.68
+        vector_mock.refusal_message = DEFAULT_REFUSAL_MESSAGE
+        vector_mock.retrieve.return_value = RetrievalResponse(
+            query="What is the act for the passport?",
+            results=dense_hits,
+            max_score=0.65,
+            threshold=0.0,
+            is_refused=False,
+            refusal_message=None,
+            retrieval_method="vector",
+        )
+        bm25 = BM25Retriever(
+            self.chunks,
+            documents_by_id=self.docs_by_id,
+            sections_by_id=self.secs_by_id,
+        )
+        hybrid = HybridRetriever(vector_mock, bm25, rrf_k=60)
+
+        with patch.object(bm25, "retrieve", wraps=bm25.retrieve) as spy_bm25:
+            resp = hybrid.retrieve("What is the act for the passport?", top_k=3)
+
+        # Both vector and BM25 contributed before the final dense-score refusal.
+        vector_mock.retrieve.assert_called_once()
+        self.assertEqual(
+            vector_mock.retrieve.call_args.kwargs["similarity_threshold"], 0.0
+        )
+        spy_bm25.assert_called_once()
+        self.assertTrue(resp.is_refused)
+        self.assertEqual(resp.results, [])
+        self.assertAlmostEqual(resp.max_score, 0.65)
+        self.assertAlmostEqual(resp.threshold, 0.68)
         self.assertEqual(resp.retrieval_method, "hybrid_rrf")
 
     def test_hybrid_retriever_fuses_and_preserves_hindi_dense_ranking(self) -> None:
