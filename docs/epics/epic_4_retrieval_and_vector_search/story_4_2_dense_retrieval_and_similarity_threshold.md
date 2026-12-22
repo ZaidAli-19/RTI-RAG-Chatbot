@@ -1,7 +1,7 @@
 # Story 4.2: Dense Retrieval & Pre-LLM Similarity Threshold
 
 **Epic:** Epic 4 — Retrieval & MongoDB Atlas Vector Search  
-**Status:** Planned (Pending Review)
+**Status:** Implemented (Offline Unit Tests Passing; Live Atlas Smoke Test Pending `.env` + `main` Merge)
 
 ---
 

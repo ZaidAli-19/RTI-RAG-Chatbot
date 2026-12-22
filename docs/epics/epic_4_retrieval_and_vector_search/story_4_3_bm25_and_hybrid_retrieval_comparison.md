@@ -1,7 +1,7 @@
 # Story 4.3: BM25 & Hybrid Retrieval Comparison
 
 **Epic:** Epic 4 — Retrieval & MongoDB Atlas Vector Search  
-**Status:** Planned (Pending Review)
+**Status:** Implemented (Offline Unit Tests Passing; Live Notebook Execution Pending `.env` + `main` Merge)
 
 ---
 
