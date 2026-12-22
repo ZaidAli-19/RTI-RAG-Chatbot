@@ -1,7 +1,7 @@
 # Story 3.5: Hindi Embedding Validation
 
 **Epic:** Epic 3 — Chunking Experiments & Embedding Pipeline  
-**Status:** Planned (Pending Review)
+**Status:** Completed (Verified Live — `voyage-4`, `1024` dims locked in)
 
 ---
 
