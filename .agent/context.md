@@ -18,8 +18,19 @@
     - `consumer_jurisdiction_rules_2021` → `data/raw/consumer/Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021.pdf` (`document_date`: `2021-12-30`) — 1 p., bilingual stripped → **5** English `LegalSection`s (`Rule 1`–`5`)
   - **Story 2.2 (`src/ingestion/pdf_extractor.py`, `section_parser.py`, `extractor.py`, `tests/test_ingestion_extraction.py`):** Completed & verified in memory (zero `data/processed/` writes; `web_extractor.py` removed per PDF-only decision; deterministic Hindi Devanagari stripping + `assert_no_devanagari` guard; total **185 pure-English `LegalSection`s** across 5 PDFs).
   - Remaining story spec:
-    - `docs/epics/epic_2_document_ingestion/story_2_3_document_exploration_and_mongodb_ingestion.md`
-  - **Next Action:** Implement Story 2.3 (`src/ingestion/ingest.py` CLI with `--dry-run` + idempotent MongoDB Atlas upserts + `notebooks/01_document_exploration.ipynb`).
+    - `docs/epics/epic_2_document_ingestion/story_2_3_document_exploration_and_mongodb_ingestion.md` *(implemented locally — `src/ingestion/ingest.py`, `notebooks/01_document_exploration.ipynb`, `tests/test_mongo_ingestion.py`; pending live Atlas IP allowlist/cluster connectivity to run twice + execute notebook).*
+- **Epic 3 (Chunking Experiments & Embedding Pipeline):** **In Progress (Stories 3.1–3.2 Completed; Story 3.3 Built & Logic Verified; Story 3.4 Built & Unit-Tested — Live Run Pending Atlas Connectivity; Story 3.5 Not Started Yet).**
+  - **Story 3.1 (`src/ingestion/chunking.py`, `tests/test_chunking.py`):** Completed & verified offline.
+    - Pure Python (zero LangChain/LlamaIndex), deterministic `estimate_tokens()`, hierarchy split (`paragraph -> clause -> sentence -> word`), `assert_section_isolation()` strict substring purity check.
+    - Real 5-PDF corpus at `max_tokens=800`: **185 sections → 196 chunks** (`min=22`, `med=135`, `max=796` estimated tokens; `cpa_sec_2`: 7 sub-chunks, `rti_sec_2`: 2 sub-chunks; **0% cross-section mixing**).
+  - **Story 3.2 (`src/ingestion/chunking.py`, `tests/test_chunking.py`):** Completed & verified offline (10/10 chunking tests passing).
+    - Adds `STRATEGY_FIXED_500_100`, `chunk_sections_fixed_size(chunk_size=500, overlap=100)`, and `measure_section_mixing()` diagnostic helper (strictly in memory — never written to Atlas `document_chunks`).
+    - Real 5-PDF corpus: `fixed_500_100` → **113 chunks, 90 mixed (79.6%)**.
+  - **Story 3.3 (`notebooks/02_chunking_experiments.ipynb`):** Notebook implemented & logic verified offline against the real 5-PDF corpus; full Atlas execution pending live Atlas connectivity.
+  - **Story 3.4 (`src/embeddings/voyage_client.py`, `embed_chunks.py`, `__init__.py`, `tests/test_voyage_embeddings.py`):** Built & unit-tested offline.
+    - **Confirmed live Voyage AI endpoint & model:** `VOYAGE_API_KEY` starts with `al-` → `voyageai 0.6.1` auto-routes to **`https://ai.mongodb.com/v1`**. Smoke-tested **`voyage-4`** live → **`1024` dimensions**.
+    - Enforces storing **only** `section_based` chunks, validates finite uniform float vectors, skips unchanged already-embedded chunks (unless `--force`), prunes stale orphans, and exposes lazy `__getattr__` exports + `--dry-run`.
+  - **Next Actions:** (a) Fix Atlas IP allowlist and run Story 2.3 live ingestion → notebooks `01`/`02` → `python -m src.embeddings.embed_chunks --dry-run` & live run; (b) Run Story 3.5 (10 Hindi→English validation queries) before locking `voyage-4` / `numDimensions=1024` for Epic 4 Story 4.1 Atlas Vector Search index.
 
 ---
 

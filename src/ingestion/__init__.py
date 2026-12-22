@@ -5,6 +5,18 @@ from __future__ import annotations
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
+from src.ingestion.chunking import (
+    DEFAULT_FIXED_CHUNK_SIZE,
+    DEFAULT_FIXED_OVERLAP,
+    DEFAULT_MAX_TOKENS,
+    STRATEGY_FIXED_500_100,
+    STRATEGY_SECTION_BASED,
+    assert_section_isolation,
+    chunk_sections_fixed_size,
+    chunk_sections_section_based,
+    estimate_tokens,
+    measure_section_mixing,
+)
 from src.ingestion.extractor import (
     ExtractedDocument,
     extract_all_sources,
@@ -56,10 +68,15 @@ _LAZY_INGEST_EXPORTS: frozenset[str] = frozenset(
 )
 
 __all__ = [
+    "DEFAULT_FIXED_CHUNK_SIZE",
+    "DEFAULT_FIXED_OVERLAP",
     "DEFAULT_MANIFEST_FILENAME",
+    "DEFAULT_MAX_TOKENS",
     "INDEX_DOCUMENTS_ID",
     "INDEX_SECTIONS_DOCUMENT_ID",
     "INDEX_SECTIONS_ID",
+    "STRATEGY_FIXED_500_100",
+    "STRATEGY_SECTION_BASED",
     "VALID_CATEGORIES",
     "VALID_DOCUMENT_TYPES",
     "VALID_SOURCE_FORMATS",
@@ -68,13 +85,18 @@ __all__ = [
     "PageText",
     "SourceEntry",
     "assert_no_devanagari",
+    "assert_section_isolation",
+    "chunk_sections_fixed_size",
+    "chunk_sections_section_based",
     "clean_page_text",
     "ensure_ingestion_indexes",
+    "estimate_tokens",
     "extract_all_sources",
     "extract_pdf_pages",
     "extract_source",
     "load_sources_manifest",
     "make_section_id",
+    "measure_section_mixing",
     "normalize_section_key",
     "parse_act_pages",
     "parse_rules_pages",
