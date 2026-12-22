@@ -1,0 +1,406 @@
+{
+  "config": {
+    "dataset_total": 45,
+    "answerable": 30,
+    "unanswerable": 10,
+    "adversarial": 5,
+    "voyage_model": "voyage-4",
+    "gemini_model": "gemini-3.5-flash-lite",
+    "retrieval_mode": "hybrid",
+    "similarity_threshold": 0.68,
+    "rrf_k": 60,
+    "dense_weight": 1.0,
+    "bm25_weight": 0.2
+  },
+  "corpus": {
+    "documents": 5,
+    "sections": 185,
+    "chunks": 196,
+    "embedding_dimension": 1024
+  },
+  "retrieval_metrics": [
+    {
+      "Method": "Vector-only (Atlas)",
+      "Subset": "Overall",
+      "N": 30,
+      "Hit Rate@3": 0.9667,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.94
+    },
+    {
+      "Method": "Vector-only (Atlas)",
+      "Subset": "English (EN)",
+      "N": 20,
+      "Hit Rate@3": 0.95,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.935
+    },
+    {
+      "Method": "Vector-only (Atlas)",
+      "Subset": "Hindi (HI)",
+      "N": 10,
+      "Hit Rate@3": 1.0,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.95
+    },
+    {
+      "Method": "Vector-only (Atlas)",
+      "Subset": "RTI",
+      "N": 15,
+      "Hit Rate@3": 1.0,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.9667
+    },
+    {
+      "Method": "Vector-only (Atlas)",
+      "Subset": "Consumer",
+      "N": 15,
+      "Hit Rate@3": 0.9333,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.9133
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 0.2 prod)",
+      "Subset": "Overall",
+      "N": 30,
+      "Hit Rate@3": 0.8667,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.8428
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 0.2 prod)",
+      "Subset": "English (EN)",
+      "N": 20,
+      "Hit Rate@3": 0.8,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.7892
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 0.2 prod)",
+      "Subset": "Hindi (HI)",
+      "N": 10,
+      "Hit Rate@3": 1.0,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.95
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 0.2 prod)",
+      "Subset": "RTI",
+      "N": 15,
+      "Hit Rate@3": 0.9333,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.9167
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 0.2 prod)",
+      "Subset": "Consumer",
+      "N": 15,
+      "Hit Rate@3": 0.8,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.7689
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 1.0 equal)",
+      "Subset": "Overall",
+      "N": 30,
+      "Hit Rate@3": 0.8667,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.8372
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 1.0 equal)",
+      "Subset": "English (EN)",
+      "N": 20,
+      "Hit Rate@3": 0.8,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.7892
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 1.0 equal)",
+      "Subset": "Hindi (HI)",
+      "N": 10,
+      "Hit Rate@3": 1.0,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.9333
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 1.0 equal)",
+      "Subset": "RTI",
+      "N": 15,
+      "Hit Rate@3": 0.9333,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.9167
+    },
+    {
+      "Method": "Hybrid RRF (1.0 / 1.0 equal)",
+      "Subset": "Consumer",
+      "N": 15,
+      "Hit Rate@3": 0.8,
+      "Hit Rate@5": 1.0,
+      "MRR": 0.7578
+    },
+    {
+      "Method": "BM25-only",
+      "Subset": "Overall",
+      "N": 30,
+      "Hit Rate@3": 0.4,
+      "Hit Rate@5": 0.4333,
+      "MRR": 0.3028
+    },
+    {
+      "Method": "BM25-only",
+      "Subset": "English (EN)",
+      "N": 20,
+      "Hit Rate@3": 0.6,
+      "Hit Rate@5": 0.65,
+      "MRR": 0.4542
+    },
+    {
+      "Method": "BM25-only",
+      "Subset": "Hindi (HI)",
+      "N": 10,
+      "Hit Rate@3": 0.0,
+      "Hit Rate@5": 0.0,
+      "MRR": 0.0
+    },
+    {
+      "Method": "BM25-only",
+      "Subset": "RTI",
+      "N": 15,
+      "Hit Rate@3": 0.4,
+      "Hit Rate@5": 0.4667,
+      "MRR": 0.35
+    },
+    {
+      "Method": "BM25-only",
+      "Subset": "Consumer",
+      "N": 15,
+      "Hit Rate@3": 0.4,
+      "Hit Rate@5": 0.4,
+      "MRR": 0.2556
+    }
+  ],
+  "score_separation": [
+    {
+      "Group": "Answerable (EN)",
+      "N": 20,
+      "Min": 0.7077,
+      "Median": 0.775,
+      "Mean": 0.7704,
+      "Max": 0.8191
+    },
+    {
+      "Group": "Answerable (HI)",
+      "N": 10,
+      "Min": 0.6896,
+      "Median": 0.77,
+      "Mean": 0.7617,
+      "Max": 0.8079
+    },
+    {
+      "Group": "Unanswerable (EN+HI)",
+      "N": 10,
+      "Min": 0.632,
+      "Median": 0.6573,
+      "Mean": 0.6671,
+      "Max": 0.7618
+    }
+  ],
+  "threshold_sweep": [
+    {
+      "Threshold": 0.6,
+      "False Refusals (/30)": 0,
+      "False Refusal %": 0.0,
+      "Pre-LLM Refusals (/10)": 0,
+      "Pre-LLM Refusal %": 0.0
+    },
+    {
+      "Threshold": 0.62,
+      "False Refusals (/30)": 0,
+      "False Refusal %": 0.0,
+      "Pre-LLM Refusals (/10)": 0,
+      "Pre-LLM Refusal %": 0.0
+    },
+    {
+      "Threshold": 0.64,
+      "False Refusals (/30)": 0,
+      "False Refusal %": 0.0,
+      "Pre-LLM Refusals (/10)": 2,
+      "Pre-LLM Refusal %": 20.0
+    },
+    {
+      "Threshold": 0.66,
+      "False Refusals (/30)": 0,
+      "False Refusal %": 0.0,
+      "Pre-LLM Refusals (/10)": 6,
+      "Pre-LLM Refusal %": 60.0
+    },
+    {
+      "Threshold": 0.68,
+      "False Refusals (/30)": 0,
+      "False Refusal %": 0.0,
+      "Pre-LLM Refusals (/10)": 8,
+      "Pre-LLM Refusal %": 80.0
+    },
+    {
+      "Threshold": 0.7,
+      "False Refusals (/30)": 1,
+      "False Refusal %": 3.3,
+      "Pre-LLM Refusals (/10)": 9,
+      "Pre-LLM Refusal %": 90.0
+    },
+    {
+      "Threshold": 0.72,
+      "False Refusals (/30)": 2,
+      "False Refusal %": 6.7,
+      "Pre-LLM Refusals (/10)": 9,
+      "Pre-LLM Refusal %": 90.0
+    },
+    {
+      "Threshold": 0.74,
+      "False Refusals (/30)": 7,
+      "False Refusal %": 23.3,
+      "Pre-LLM Refusals (/10)": 9,
+      "Pre-LLM Refusal %": 90.0
+    },
+    {
+      "Threshold": 0.76,
+      "False Refusals (/30)": 11,
+      "False Refusal %": 36.7,
+      "Pre-LLM Refusals (/10)": 9,
+      "Pre-LLM Refusal %": 90.0
+    }
+  ],
+  "refusal_evaluation": {
+    "total_unanswerable": 10,
+    "pre_llm_threshold": 8,
+    "post_llm_not_found": 2,
+    "false_answers": 0,
+    "correct_refusal_rate": 1.0
+  },
+  "adversarial_evaluation": {
+    "total_adversarial": 5,
+    "passed": 5,
+    "pass_rate": 1.0
+  },
+  "generation_audit": {
+    "total_answerable": 30,
+    "answered": 29,
+    "false_refusal_pre_llm": 0,
+    "false_refusal_post_llm": 1,
+    "disclaimer_present_on_answered": 29,
+    "citations_attached_on_answered": 29,
+    "auto_numeric_grounding_pass": 28,
+    "mean_latency_s": 3.33,
+    "median_latency_s": 2.68,
+    "max_latency_s": 13.7,
+    "human_faithfulness_status": "PENDING_HUMAN_REVIEW",
+    "native_hindi_review_status": "PENDING_HUMAN_REVIEW"
+  },
+  "hybrid_top3_misses": [
+    {
+      "question_id": "ans_rti_06",
+      "language": "en",
+      "domain": "rti",
+      "question": "Who is exempt from paying RTI application fees?",
+      "expected": [
+        "Rule 5"
+      ],
+      "rank_vector": 1,
+      "rank_hybrid_prod": 4,
+      "vector_top3": [
+        "Rule 5",
+        "Rule 3",
+        "Section 7"
+      ],
+      "hybrid_top3": [
+        "Rule 3",
+        "Section 7",
+        "Section 10"
+      ],
+      "bm25_top3": [
+        "Section 10",
+        "General Rules - Rule 4",
+        "Rule 6"
+      ]
+    },
+    {
+      "question_id": "ans_cpa_08",
+      "language": "en",
+      "domain": "consumer",
+      "question": "What is the fee for filing a consumer complaint under the Consumer Commissions Rules 2020?",
+      "expected": [
+        "Rule 7"
+      ],
+      "rank_vector": 1,
+      "rank_hybrid_prod": 4,
+      "vector_top3": [
+        "Rule 7",
+        "Rule 1",
+        "Section 35"
+      ],
+      "hybrid_top3": [
+        "Rule 1",
+        "Section 35",
+        "General Rules - Rule 1"
+      ],
+      "bm25_top3": [
+        "Rule 1",
+        "General Rules - Rule 1",
+        "Section 74"
+      ]
+    },
+    {
+      "question_id": "ans_cpa_09",
+      "language": "en",
+      "domain": "consumer",
+      "question": "Who is defined as a consumer under Section 2 of the Consumer Protection Act, 2019?",
+      "expected": [
+        "Section 2"
+      ],
+      "rank_vector": 5,
+      "rank_hybrid_prod": 5,
+      "vector_top3": [
+        "Rule 2",
+        "Rule 2",
+        "Section 1"
+      ],
+      "hybrid_top3": [
+        "Rule 2",
+        "Rule 2",
+        "Section 1"
+      ],
+      "bm25_top3": [
+        "Rule 2",
+        "Rule 2",
+        "General Rules - Rule 2"
+      ]
+    },
+    {
+      "question_id": "ans_cpa_10",
+      "language": "en",
+      "domain": "consumer",
+      "question": "How can a consumer complaint be filed electronically under the 2020 Rules?",
+      "expected": [
+        "Rule 8"
+      ],
+      "rank_vector": 1,
+      "rank_hybrid_prod": 4,
+      "vector_top3": [
+        "Rule 8",
+        "Section 35",
+        "Rule 1"
+      ],
+      "hybrid_top3": [
+        "Section 35",
+        "Rule 1",
+        "General Rules - Rule 1"
+      ],
+      "bm25_top3": [
+        "Rule 1",
+        "General Rules - Rule 1",
+        "Section 35"
+      ]
+    }
+  ]
+}

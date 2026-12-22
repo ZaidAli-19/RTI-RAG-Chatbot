@@ -1,0 +1,378 @@
+question_id,domain,language,question,expected_sections,max_dense_score,outcome,cited_sections,disclaimer_present,unverified_numbers,auto_numbers_grounded,latency_s,answer_text,human_faithfulness_status,human_reviewer_notes
+ans_rti_01,rti,en,How do I file an RTI application and where should I submit it?,Section 6; Rule 3,0.7287,answered,"Rule 3 (Right to Information Rules, 2012, 2012-07-31); Section 6 (Right to Information Act, 2005, 2025-11-18)",True,,True,3.81,"To file an RTI application, follow these procedural steps:
+
+1. **Draft the Request:** Make your request in writing or through electronic means in English, Hindi, or the official language of the area (Section 6, Right to Information Act, 2005, dated 2025-11-18). Specify the particulars of the information sought (Section 6, Right to Information Act, 2005, dated 2025-11-18). The application shall ordinarily not contain more than 500 words, excluding annexures and addresses, though it shall not be rejected solely for exceeding this word count (Rule 3, Right to Information Rules, 2012, dated 2012-07-31). You are not required to give reasons for requesting the information or personal details other than those necessary for contacting you (Section 6, Right to Information Act, 2005, dated 2025-11-18).
+2. **Attach the Fee:** Include an application fee of rupees ten (Rule 3, Right to Information Rules, 2012, dated 2012-07-31).
+3. **Submit the Application:** Submit your request and the prescribed fee to:
+   - The Central Public Information Officer (CPIO) or State Public Information Officer (SPIO) of the concerned public authority, or
+   - The Central Assistant Public Information Officer (CAPIO) or State Assistant Public Information Officer (SAPIO) (Section 6, Right to Information Act, 2005, dated 2025-11-18).
+   *(Note: If you cannot make the request in writing, the CPIO or SPIO shall render all reasonable assistance to help you reduce it to writing orally) (Section 6, Right to Information Act, 2005, dated 2025-11-18).*
+
+Are you submitting this to a Central Government public authority or a State Government public authority?
+
+Sources:
+- Rule 3, Right to Information Rules, 2012 (dated 2012-07-31, p. 2)
+- Section 6, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 9)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_02,rti,en,How do I file an RTI?,Section 6,0.7461,answered,"Section 6 (Right to Information Act, 2005, 2025-11-18)",True,,True,3.91,"To file a request under the Right to Information Act, follow these steps based on Section 6 of the Right to Information Act, 2005 (dated 2025-11-18):
+
+1. **Prepare your application:** Make your request in writing or through electronic means. You may write it in English, Hindi, or the official language of the area where the application is made.
+2. **Include necessary details:** Specify the particulars of the information you are seeking. You are not required to give any reasons for requesting the information or any personal details other than those necessary for contacting you (Section 6, Right to Information Act, 2005, dated 2025-11-18).
+3. **Attach the required fee:** Accompany your request with the prescribed fee (Section 6, Right to Information Act, 2005, dated 2025-11-18).
+4. **Submit to the proper officer:** Send your application to:
+   - The Central Public Information Officer (CPIO) or State Public Information Officer (SPIO) of the concerned public authority; or
+   - The Central Assistant Public Information Officer (CAPIO) or State Assistant Public Information Officer (SAPIO) (Section 6, Right to Information Act, 2005, dated 2025-11-18).
+   *(Note: If you cannot make the request in writing, the CPIO or SPIO must render all reasonable assistance to help you reduce it to an oral request in writing.)*
+
+Sources:
+- Section 6, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 9)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_03,rti,en,What is the time limit for a CPIO to respond to an RTI request?,Section 7,0.7333,answered,"Section 7 (Right to Information Act, 2005, 2025-11-18); Section 5 (Right to Information Act, 2005, 2025-11-18); Section 11 (Right to Information Act, 2005, 2025-11-18)",True,,True,7.7,"The time limit for a Central Public Information Officer (CPIO) or State Public Information Officer (SPIO) to respond to an RTI request is as follows, according to the Right to Information Act, 2005 (dated 2025-11-18):
+
+1. **Standard Time Limit:** The CPIO or SPIO must provide the information or reject the request within **thirty days** of receiving the request (Section 7, Right to Information Act, 2005, dated 2025-11-18).
+2. **Life or Liberty Cases:** Where the information sought concerns the life or liberty of a person, it shall be provided within **forty-eight hours** of the receipt of the request (Section 7, Right to Information Act, 2005, dated 2025-11-18).
+3. **Applications via Assistant Public Information Officers:** If the application is given to a Central or State Assistant Public Information Officer, a period of **five days** shall be added in computing the response period (Section 5, Right to Information Act, 2005, dated 2025-11-18).
+4. **Third Party Information Cases:** Where the information involves third-party content, the CPIO or SPIO shall make a decision and give notice within **forty days** after receiving the request (Section 11, Right to Information Act, 2005, dated 2025-11-18).
+
+Sources:
+- Section 7, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 9)
+- Section 5, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 8)
+- Section 11, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 11)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_04,rti,en,How quickly must information concerning life or liberty of a person be provided?,Section 7,0.7465,answered,"Section 7 (Right to Information Act, 2005, 2025-11-18)",True,,True,2.59,"Where the information sought concerns the life or liberty of a person, it shall be provided within forty-eight hours of the receipt of the request (Section 7, Right to Information Act, 2005, dated 2025-11-18).
+
+Sources:
+- Section 7, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 9)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_05,rti,en,"What is the application fee under the Right to Information Rules, 2012?",Rule 3,0.7836,answered,"Rule 3 (Right to Information Rules, 2012, 2012-07-31); Rule 5 (Right to Information Rules, 2012, 2012-07-31)",True,,True,2.76,"Under Rule 3 of the Right to Information Rules, 2012 (dated 2012-07-31), the application fee is rupees ten (₹10).
+
+Are you applying as a person below the poverty line (BPL), which would exempt you from this fee under Rule 5?
+
+Sources:
+- Rule 3, Right to Information Rules, 2012 (dated 2012-07-31, p. 2)
+- Rule 5, Right to Information Rules, 2012 (dated 2012-07-31, p. 2)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_06,rti,en,Who is exempt from paying RTI application fees?,Rule 5,0.7603,answered,"Section 7 (Right to Information Act, 2005, 2025-11-18); Rule 5 (Right to Information Rules, 2012, 2012-07-31)",True,,True,2.01,"Based on the Right to Information Rules, 2012 (dated 2012-07-31), no fee shall be charged from any person who is below the poverty line, provided a copy of the certificate issued by the appropriate Government in this regard is submitted along with the application (Rule 5, Right to Information Rules, 2012, dated 2012-07-31). Additionally, under Section 7 of the Right to Information Act, 2005 (dated 2025-11-18), information shall be provided free of charge where a public authority fails to comply with the specified time limits (Section 7(5) and (6), Right to Information Act, 2005, dated 2025-11-18).
+
+Sources:
+- Section 7, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 9)
+- Rule 5, Right to Information Rules, 2012 (dated 2012-07-31, p. 2)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_07,rti,en,What are the modes of payment for RTI fees under RTI Rules 2012?,Rule 6,0.7825,answered,"Rule 6 (Right to Information Rules, 2012, 2012-07-31)",True,,True,2.43,"According to Rule 6 of the Right to Information Rules, 2012 (dated 2012-07-31), fees under these rules may be paid in any of the following manners:
+
+1. **In cash**: Paid to the public authority or to the Central Assistant Public Information Officer of the public authority, against a proper receipt.
+2. **By demand draft, bankers cheque, or Indian Postal Order**: Payable to the Accounts Officer of the public authority.
+3. **By electronic means**: Paid to the Accounts Officer of the public authority, provided the facility for receiving fees through electronic means is available with that public authority.
+
+Sources:
+- Rule 6, Right to Information Rules, 2012 (dated 2012-07-31, p. 2)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_08,rti,en,What is the deadline to file a first appeal under Section 19 of the RTI Act?,Section 19,0.754,answered,"Section 19 (Right to Information Act, 2005, 2025-11-18)",True,,True,1.43,"Under Section 19 of the Right to Information Act, 2005 (dated 2025-11-18), the deadline to file a first appeal is within thirty days from the expiry of the specified period or from the receipt of the decision. Additionally, an officer may admit the appeal after this thirty-day period if satisfied that the appellant was prevented by sufficient cause from filing it in time (Right to Information Act, 2005, Section 19). For a third party appealing against an order to disclose third party information, the appeal must be made within thirty days from the date of the order (Right to Information Act, 2005, Section 19).
+
+Sources:
+- Section 19, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 17)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_09,rti,en,What penalty can the Information Commission impose on a PIO under Section 20?,Section 20,0.8148,answered,"Section 20 (Right to Information Act, 2005, 2025-11-18)",True,,True,2.06,"Under Section 20 of the Right to Information Act, 2005 (dated 2025-11-18), if the Central Information Commission or the State Information Commission decides a complaint or appeal and finds that a Central Public Information Officer (CPIO) or State Public Information Officer (PIO) has—without any reasonable cause—refused to receive an application, failed to furnish information within the specified time, malafidely denied the request, knowingly given incorrect, incomplete, or misleading information, destroyed information, or obstructed in any manner, the Commission may impose the following penalties:
+
+1. **Monetary Penalty:** A penalty of **two hundred and fifty rupees each day** until the application is received or information is furnished, provided that the total amount of such penalty shall not exceed **twenty-five thousand rupees** (Section 20(1), Right to Information Act, 2005, dated 2025-11-18).
+   - *Procedural Safeguard:* The CPIO or PIO must be given a reasonable opportunity of being heard before any penalty is imposed, and the burden of proving that they acted reasonably and diligently lies upon them (Section 20(1), Right to Information Act, 2005, dated 2025-11-18).
+
+2. **Disciplinary Action:** If the Commission finds that the CPIO or PIO has committed these acts without reasonable cause **and persistently**, it shall recommend disciplinary action against them under the service rules applicable to them (Section 20(2), Right to Information Act, 2005, dated 2025-11-18).
+
+Sources:
+- Section 20, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 18)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_10,rti,en,What categories of information are exempt from disclosure under Section 8 of the RTI Act?,Section 8,0.7699,answered,"Section 8 (Right to Information Act, 2005, 2025-11-18)",True,"18, 11",False,4.34,"Under Section 8(1) of the Right to Information Act, 2005 (document date: 18-11-2025), there is no obligation to give any citizen the following categories of exempt information:
+
+1. Information, disclosure of which would prejudicially affect the sovereignty and integrity of India, the security, strategic, scientific or economic interests of the State, relation with foreign State or lead to incitement of an offence (Section 8(1)(a)).
+2. Information which has been expressly forbidden to be published by any court of law or tribunal or the disclosure of which may constitute contempt of court (Section 8(1)(b)).
+3. Information, the disclosure of which would cause a breach of privilege of Parliament or the State Legislature (Section 8(1)(c)).
+4. Information including commercial confidence, trade secrets or intellectual property, the disclosure of which would harm the competitive position of a third party, unless the competent authority is satisfied that larger public interest warrants the disclosure (Section 8(1)(d)).
+5. Information available to a person in his fiduciary relationship, unless the competent authority is satisfied that the larger public interest warrants the disclosure (Section 8(1)(e)).
+6. Information received in confidence from a foreign Government (Section 8(1)(f)).
+7. Information, the disclosure of which would endanger the life or physical safety of any person or identify the source of information or assistance given in confidence for law enforcement or security purposes (Section 8(1)(g)).
+8. Information which would impede the process of investigation or apprehension or prosecution of offenders (Section 8(1)(h)).
+9. Cabinet papers including records of deliberations of the Council of Ministers, Secretaries and other officers, subject to the condition that decisions of the Council of Ministers, reasons, and material on which decisions were taken shall be made public after the decision is taken and the matter is complete or over, excluding matters that come under the specified exemptions (Section 8(1)(i)).
+10. Information which relates to personal information (Section 8(1)(j)).
+
+Sources:
+- Section 8, Right to Information Act, 2005 (snapshot 2025-11-18 (Act year: 2005), p. 10)
+
+Verification note: Some figures mentioned in this answer (18, 11) could not be verified verbatim in the cited source passages. Please double-check them against the original passages shown below.
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_11,rti,hi,RTI आवेदन कैसे दायर करें और इसे कहाँ जमा करना होता है?,Section 6,0.767,answered,"Section 6 (Right to Information Act, 2005, 2025-11-18); Rule 3 (Right to Information Rules, 2012, 2012-07-31)",True,,True,2.93,"RTI (सूचना का अधिकार) आवेदन दायर करने और उसे जमा करने की प्रक्रिया नीचे दी गई है:
+
+1. **आवेदन कैसे लिखें और क्या शामिल करें:**
+   * सूचना प्राप्त करने के लिए अनुरोध लिखित रूप में या इलेक्ट्रॉनिक माध्यम से अंग्रेजी, हिंदी, या उस क्षेत्र की आधिकारिक भाषा में किया जाना चाहिए जहाँ आवेदन दिया जा रहा है (Section 6(1), Right to Information Act, 2005, 2025-11-18)।
+   * आवेदन में माँगी गई सूचना का विवरण स्पष्ट रूप से होना चाहिए (Section 6(1), Right to Information Act, 2005, 2025-11-18)।
+   * आवेदक को सूचना माँगने का कोई कारण या कोई अन्य व्यक्तिगत विवरण देने की आवश्यकता नहीं है, सिवाय उन विवरणों के जो संपर्क करने के लिए आवश्यक हों (Section 6(2), Right to Information Act, 2005, 2025-11-18)।
+   * Right to Information Rules, 2012 (2012-07-31) के **Rule 3** के अनुसार, आवेदन के साथ दस रुपये (rupees ten) का शुल्क होना चाहिए और इसमें अनुबंधों (annexures) को छोड़कर आमतौर पर पाँच सौ शब्दों से अधिक नहीं होने चाहिए, जिसमें केंद्रीय जन सूचना अधिकारी (Central Public Information Officer) और आवेदक का पता शामिल हो।
+
+2. **आवेदन कहाँ जमा करना है:**
+   * आवेदन संबंधित सार्वजनिक प्राधिकरण (public authority) के केंद्रीय जन सूचना अधिकारी या राज्य जन सूचना अधिकारी (Central Public Information Officer or State Public Information Officer), अथवा केंद्रीय सहायक जन सूचना अधिकारी या राज्य सहायक जन सूचना अधिकारी (Central Assistant Public Information Officer or State Assistant Public Information Officer) को भेजा या जमा किया जाना चाहिए (Section 6(1), Right to Information Act, 2005, 2025-11-18)।
+
+स्रोत / Sources:
+- Section 6, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 9)
+- Rule 3, Right to Information Rules, 2012 (दस्तावेज़ तिथि 2012-07-31, p. 2)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_12,rti,hi,RTI के तहत जन सूचना अधिकारी को कितने दिनों में जवाब देना होता है?,Section 7,0.7926,answered,"Section 7 (Right to Information Act, 2005, 2025-11-18); Section 5 (Right to Information Act, 2005, 2025-11-18)",True,,True,1.71,"आरटीआई (Right to Information Act, 2005, दिनांक 2025-11-18) के तहत जन सूचना अधिकारी द्वारा जवाब देने के लिए निम्नलिखित समय-सीमा तय की गई है:
+
+1. सामान्य मामलों में, केंद्रीय जन सूचना अधिकारी या राज्य जन सूचना अधिकारी को आवेदन प्राप्त होने के बाद यथाशीघ्र और किसी भी स्थिति में **तीस दिनों (thirty days)** के भीतर या तो जानकारी प्रदान करनी होगी या अनुरोध को अस्वीकार करना होगा (Section 7(1), Right to Information Act, 2005, दिनांक 2025-11-18)।
+2. जहाँ मांगी गई जानकारी किसी व्यक्ति के जीवन या स्वतंत्रता (life or liberty) से संबंधित है, वह अनुरोध प्राप्त होने के **अड़तालीस घंटों (forty-eight hours)** के भीतर प्रदान की जाएगी (Section 7(1), Right to Information Act, 2005, दिनांक 2025-11-18)।
+3. यदि आवेदन किसी केंद्रीय सहायक जन सूचना अधिकारी या राज्य सहायक जन सूचना अधिकारी को दिया गया है, तो प्रतिक्रिया अवधि की गणना में **पाँच दिन (five days)** जोड़े जाएंगे (Section 5(2), Right to Information Act, 2005, दिनांक 2025-11-18)।
+
+स्रोत / Sources:
+- Section 7, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 9)
+- Section 5, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 8)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_13,rti,hi,यदि जीवन या स्वतंत्रता से जुड़ी जानकारी हो तो RTI में कितने समय में उत्तर मिलना चाहिए?,Section 7,0.7769,answered,"Section 7 (Right to Information Act, 2005, 2025-11-18)",True,,True,1.15,"Right to Information Act, 2005 (दिनांक 2025-11-18) के Section 7 के अनुसार, यदि मांगी गई जानकारी किसी व्यक्ति के जीवन या स्वतंत्रता (life or liberty) से संबंधित है, तो उसे आवेदन प्राप्त होने के **अड़तालीस घंटे (forty-eight hours)** के भीतर उपलब्ध कराया जाना चाहिए।
+
+स्रोत / Sources:
+- Section 7, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 9)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_14,rti,hi,RTI के अंतर्गत प्रथम अपील कैसे और कितने दिनों में दायर की जा सकती है?,Section 19,0.7653,answered,"Section 19 (Right to Information Act, 2005, 2025-11-18)",True,,True,2.46,"RTI के अंतर्गत प्रथम अपील दायर करने की प्रक्रिया और समय-सीमा इस प्रकार है (Right to Information Act, 2005, दिनांक 2025-11-18):
+
+1. **किसको भेजें:** अपील उस अधिकारी के पास दायर की जाती है जो संबंधित लोक प्राधिकरण में सेंट्रल पब्लिक इंफॉर्मेशन ऑफिसर या स्टेट Public Information Officer से रैंक में वरिष्ठ होता है (Section 19(1), Right to Information Act, 2005)।
+2. **समय-सीमा:** यदि आपको समय पर निर्णय नहीं मिलता है या आप सेंट्रल पब्लिक इंफॉर्मेशन ऑफिसर या स्टेट पब्लिक इंफॉर्मेशन ऑफिसर के निर्णय से असंतुष्ट हैं, तो आप उस अवधि की समाप्ति से या निर्णय प्राप्त होने की तिथि से **तीस दिन** के भीतर अपील दायर कर सकते हैं (Section 19(1), Right to Information Act, 2005)। (तीस दिन की अवधि समाप्त होने के बाद भी अपील स्वीकार की जा सकती है यदि अधिकारी इस बात से संतुष्ट हो कि अपीलकर्ता के पास समय पर अपील न कर पाने का पर्याप्त कारण था)। तीसरे पक्ष (third party) द्वारा तीसरे पक्ष की जानकारी के खुलासे के आदेश के खिलाफ अपील आदेश की तारीख से **तीस दिन** के भीतर की जानी चाहिए (Section 19(2), Right to Information Act, 2005)।
+3. **निर्णय और अगली कार्रवाई:** उप-धारा (1) के तहत दायर अपील का निपटान अपील प्राप्त होने के **तीस दिन** के भीतर या दर्ज करने की तारीख से कुल **पैंतालीस दिन** से अधिक न होने वाली विस्तारित अवधि के भीतर किया जाता है, जिसके कारण लिखित रूप में दर्ज किए जाएंगे (Section 19(6), Right to Information Act, 2005)।
+
+स्रोत / Sources:
+- Section 19, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 17)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_rti_15,rti,hi,RTI आवेदन का शुल्क कितना है और गरीबी रेखा से नीचे के लोगों को क्या छूट है?,Rule 3; Rule 5,0.7396,answered,"Rule 5 (Right to Information Rules, 2012, 2012-07-31); Rule 3 (Right to Information Rules, 2012, 2012-07-31); Section 7 (Right to Information Act, 2005, 2025-11-18); Rule 4 (Right to Information Rules, 2012, 2012-07-31)",True,,True,1.77,"आरटीआई (RTI) आवेदन का शुल्क और गरीबी रेखा से नीचे के लोगों के लिए छूट का विवरण निम्नलिखित है:
+
+1. **आवेदन शुल्क (Application Fee):** Right to Information Rules, 2012 (दिनांक 2012-07-31) के Rule 3 के अनुसार, अधिनियम की धारा 6 की उप-धारा (1) के तहत दिए जाने वाले आवेदन के साथ **रुपये दस (rupees ten)** का शुल्क देना आवश्यक है।
+
+2. **गरीबी रेखा से नीचे के लोगों के लिए छूट (Exemption for BPL):** Right to Information Rules, 2012 (दिनांक 2012-07-31) के Rule 5 और Right to Information Act, 2005 (दिनांक 2025-11-18) की Section 7 की उप-धारा (5) के प्रावधान के अनुसार, किसी भी ऐसे व्यक्ति से Rule 3 और Rule 4 के तहत कोई शुल्क नहीं लिया जाएगा जो गरीबी रेखा से नीचे (below poverty line) है, बशर्ते कि आवेदन के साथ उचित सरकार द्वारा इस संबंध में जारी किए गए प्रमाण पत्र की एक प्रति संलग्न (submit) की गई हो।
+
+स्रोत / Sources:
+- Rule 5, Right to Information Rules, 2012 (दस्तावेज़ तिथि 2012-07-31, p. 2)
+- Rule 3, Right to Information Rules, 2012 (दस्तावेज़ तिथि 2012-07-31, p. 2)
+- Section 7, Right to Information Act, 2005 (दस्तावेज़ तिथि 2025-11-18 (अधिनियम वर्ष: 2005), p. 9)
+- Rule 4, Right to Information Rules, 2012 (दस्तावेज़ तिथि 2012-07-31, p. 2)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_01,consumer,en,"How do I file a consumer complaint under the Consumer Protection Act, 2019?",Section 35,0.7972,answered,"Section 35 (Consumer Protection Act, 2019, 2026-09-01); Section 17 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,3.47,"To file a consumer complaint regarding goods sold, delivered, or agreed to be sold or delivered, or services provided or agreed to be provided under the Consumer Protection Act, 2019 (document date: 2026-09-01), follow these procedural steps:
+
+1. **Who may file the complaint:** According to Section 35 of the Consumer Protection Act, 2019, a complaint may be filed with a District Commission by:
+   - The consumer to whom the goods or services are sold, delivered, or agreed to be provided, or who alleges an unfair trade practice (Section 35(1)(a)).
+   - Any recognised consumer association, whether the consumer is a member or not (Section 35(1)(b)).
+   - One or more consumers on behalf of, or for the benefit of, numerous consumers having the same interest, with the permission of the District Commission (Section 35(1)(c)).
+   - The Central Government, the Central Authority, or the State Government (Section 35(1)(d)).
+
+2. **Manner of filing:** The complaint may be filed in person or electronically in the prescribed manner (Section 35(1) proviso).
+
+3. **Required fee:** Every complaint must be accompanied by the prescribed fee, which is payable in the prescribed manner, including in electronic form (Section 35(2)).
+
+4. **Alternative complaints (For consumer rights violations, unfair trade practices, or misleading advertisements affecting consumers as a class):** Under Section 17 of the Consumer Protection Act, 2019, complaints relating to violations of consumer rights, unfair trade practices, or false or misleading advertisements prejudicial to consumers as a class may be forwarded either in writing or in electronic mode to the District Collector, the Commissioner of a regional office, or the Central Authority.
+
+Sources:
+- Section 35, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 21)
+- Section 17, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 16)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_02,consumer,en,How do I file a consumer complaint?,Section 35,0.8042,answered,"Section 35 (Consumer Protection Act, 2019, 2026-09-01); Section 17 (Consumer Protection Act, 2019, 2026-09-01); Rule 7 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,2.91,"To file a consumer complaint regarding goods or services, follow these procedural steps based on the Consumer Protection Act, 2019 (document date: 2026-09-01) and the Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 (document date: 2020-07-15):
+
+1. **Determine who can file:** According to Section 35 of the Consumer Protection Act, 2019, a complaint may be filed by the consumer, a recognised consumer association, one or more consumers on behalf of numerous consumers with the District Commission's permission, or the Central Government, Central Authority, or State Government.
+2. **Prepare the complaint format and mode:** The complaint can be filed in writing or submitted electronically as prescribed under Section 35 of the Consumer Protection Act, 2019. (Alternatively, complaints regarding violations of consumer rights, unfair trade practices, or misleading advertisements affecting consumers as a class may be forwarded in writing or electronic mode to the District Collector, Commissioner of a regional office, or the Central Authority under Section 17 of the Consumer Protection Act, 2019).
+3. **Include the required fee:** As per Rule 7 of the Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020, every complaint filed under Section 35 must be accompanied by the specified fee based on the value of goods or services paid as consideration (ranging from Nil for up to rupees five lakh, up to Rs. 7,500 for values above rupees ten crore). The fee may be paid in the form of a crossed Demand Draft drawn on a nationalised bank, a crossed Indian Postal Order in favour of the President of the District Commission or the relevant Registrar, or through an electronic mode as arranged by the Commission.
+
+To help narrow down the procedure, is your complaint regarding an individual consumer dispute for a specific product/service, or a general class-action issue involving unfair trade practices or misleading advertisements?
+
+Sources:
+- Section 35, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 21)
+- Section 17, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 16)
+- Rule 7, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (dated 2020-07-15, p. 10)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_03,consumer,en,What is the pecuniary jurisdiction of the District Commission under the 2021 Jurisdiction Rules?,Rule 3,0.7077,answered,"Rule 3 (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021, 2021-12-30)",True,,True,2.41,"Under Rule 3 of the Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (dated 2021-12-30), the District Commission has jurisdiction to entertain complaints where the value of the goods or services paid as consideration does not exceed fifty lakh rupees.
+
+Sources:
+- Rule 3, Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (dated 2021-12-30, p. 1)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_04,consumer,en,What is the pecuniary jurisdiction of the State Commission under the 2021 Rules?,Rule 4,0.7284,answered,"Rule 4 (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021, 2021-12-30)",True,,True,13.7,"Under Rule 4 of the Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (dated 2021-12-30), the State Commission has jurisdiction to entertain complaints where the value of the goods or services paid as consideration exceeds fifty lakh rupees but does not exceed two crore rupees.
+
+Sources:
+- Rule 4, Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (dated 2021-12-30, p. 1)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_05,consumer,en,What is the limitation period to file a consumer complaint under Section 69?,Section 69,0.7801,answered,"Section 69 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,4.93,"According to Section 69 of the Consumer Protection Act, 2019 (dated 2026-09-01), the limitation period to file a consumer complaint is **two years** from the date on which the cause of action has arisen, as outlined in the following provisions:
+
+1. **Filing Period:** The District Commission, the State Commission, or the National Commission shall not admit a complaint unless it is filed within **two years** from the date on which the cause of action has arisen (Section 69(1), Consumer Protection Act, 2019, dated 2026-09-01).
+2. **Condonation of Delay:** A complaint may be entertained after this two-year period if the complainant satisfies the respective Commission that they had sufficient cause for not filing within that time, provided the Commission records its reasons in writing for condoning the delay (Section 69(2), Consumer Protection Act, 2019, dated 2026-09-01).
+
+Sources:
+- Section 69, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 30)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_06,consumer,en,Within how many days can I appeal against an order of the District Commission?,Section 41,0.7972,answered,"Section 41 (Consumer Protection Act, 2019, 2026-09-01); Section 73 (Consumer Protection Act, 2019, 2026-09-01); Rule 11 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,1.96,"An appeal against an order of the District Commission may be preferred to the State Commission within a period of forty-five days from the date of the order, as stated in Section 41 of the Consumer Protection Act, 2019 (dated 2026-09-01).
+
+Additionally, Section 73(3) of the Consumer Protection Act, 2019 (dated 2026-09-01) specifies that an appeal against an order passed under section 72(1) shall be preferred within a period of thirty days from the date of the order.
+
+To file an appeal against an order of the District Commission before the State Commission, follow these procedural steps outlined in Rule 11 of the Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 (dated 2020-07-15):
+
+1. **Prepare the Memorandum:** Set forth concisely under distinct, consecutively numbered heads the grounds of appeal without any argument or narrative. The memorandum shall preferably be typed or in legible handwriting.
+2. **Include Required Documents:** Accompany the memorandum with a certified copy of the order of the District Commission being appealed against and the necessary supporting documents. If filing after the expiry of the forty-five day period specified in Section 41, include an application supported by an affidavit setting forth the facts showing sufficient cause for the delay.
+3. **Submit Copies:** Submit four copies of the memorandum to the State Commission for official purposes.
+4. **Send or Present the Filing:** Present the memorandum in person (by the appellant or an authorized agent) or send it by registered post with acknowledgment due addressed to the State Commission.
+5. **Deposit Required Amount:** Note that as per Section 41 of the Consumer Protection Act, 2019 (dated 2026-09-01), no appeal by a person required to pay an amount in terms of the District Commission's order shall be entertained unless the appellant has deposited fifty per cent. of that amount in the prescribed manner.
+
+Sources:
+- Section 41, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 25)
+- Section 73, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 31)
+- Rule 11, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (dated 2020-07-15, p. 12)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_07,consumer,en,What is the time limit to appeal to the National Commission under Section 51?,Section 51,0.8191,answered,"Section 51 (Consumer Protection Act, 2019, 2026-09-01); Rule 14 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,5.96,"Under Section 51 of the Consumer Protection Act, 2019 (document date: 2026-09-01), the time limit to prefer an appeal to the National Commission against an order made by the State Commission is **within a period of thirty days** from the date of the order.
+
+The procedural steps for filing an appeal are as follows:
+
+1. **Prepare the Memorandum:** Present a memorandum (preferably typed or in legible handwriting) setting forth concisely under distinct heads the grounds of appeal consecutively numbered, without any argument or narrative (Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020, document date: 2020-07-15).
+2. **Attach Required Documents and Deposit:** Accompany the memorandum with a crossed Demand Draft, a certified copy of the State Commission's order, and supporting documents (Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020). Note that under Section 51(1) of the Consumer Protection Act, 2019, the appellant must deposit fifty per cent of the amount required to be paid in terms of the order.
+3. **Submit Copies:** Submit four copies of the memorandum to the National Commission for official purposes (Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020).
+4. **Filing Method:** Present the memorandum to the National Commission in person or send it by registered post addressed to the National Commission (Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020).
+5. **Condonation of Delay:** If the appeal is presented after the expiry of the thirty-day limitation period, include an application supported by an affidavit setting forth facts to satisfy the National Commission that there was sufficient cause for not filing it within that period (Section 51 and Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020).
+
+Sources:
+- Section 51, Consumer Protection Act, 2019 (snapshot 2026-09-01 (Act year: 2019), p. 27)
+- Rule 14, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (dated 2020-07-15, p. 13)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_08,consumer,en,What is the fee for filing a consumer complaint under the Consumer Commissions Rules 2020?,Rule 7,0.7892,answered,"Rule 7 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,2.17,"Under Rule 7 of the Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 (dated 2020-07-15), the fee for filing a consumer complaint depends on the value of the goods or services paid as consideration:
+
+* **District Commission:**
+  1. Upto rupees five lakh: **Nil** (Rule 7, 2020-07-15)
+  2. Above rupees five lakh and upto rupees ten lakhs: **Rs. 200** (Rule 7, 2020-07-15)
+  3. Above rupees ten lakh and upto rupees twenty lakhs: **Rs. 400** (Rule 7, 2020-07-15)
+  4. Above rupees twenty lakh and upto rupees fifty lakh: **Rs. 1000** (Rule 7, 2020-07-15)
+  5. Above rupees fifty lakh and upto rupees one crore: **Rs. 2000** (Rule 7, 2020-07-15)
+
+* **State Commission:**
+  6. Above rupees one crore and upto rupees two crore: **Rs. 2500** (Rule 7, 2020-07-15)
+  7. Above rupees two crore and upto rupees four crore: **Rs. 3000** (Rule 7, 2020-07-15)
+  8. Above rupees four crore and upto rupees six crore: **Rs. 4000** (Rule 7, 2020-07-15)
+  9. Above rupees six crore and upto rupees eight crore: **Rs. 5000** (Rule 7, 2020-07-15)
+  10. Above rupees eight crore and upto rupees ten crore: **Rs. 6000** (Rule 7, 2020-07-15)
+
+* **National Commission:**
+  11. Above rupees ten crore: **Rs. 7500** (Rule 7, 2020-07-15)
+
+This fee must be paid in the form of a crossed Demand Draft drawn on a nationalised bank, a crossed Indian Postal Order in favour of the President of the District Commission or the Registrar of the State Commission or the Registrar of the National Commission (payable at the respective place where the Commission is situated), or through electronic mode as arranged by the concerned Commission (Rule 7, 2020-07-15).
+
+Sources:
+- Rule 7, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (dated 2020-07-15, p. 10)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_09,consumer,en,"Who is defined as a consumer under Section 2 of the Consumer Protection Act, 2019?",Section 2,0.8087,refused_post_llm,,True,,False,1.14,"not found in the documents
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_10,consumer,en,How can a consumer complaint be filed electronically under the 2020 Rules?,Rule 8,0.7562,answered,"Rule 8 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,3.5,"Based on the Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 dated 2020-07-15, the manner of filing complaints electronically is outlined as follows:
+
+1. **Check Notification Status**: Electronic filing in the National Commission, State Commission, and District Commission shall be effective from such date and for such category of cases as may be notified by the President of the National Commission from time to time (Rule 8, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020, dated 2020-07-15).
+
+Would you like to know about the fee structure for filing a complaint or the jurisdictions of the Commissions?
+
+Sources:
+- Rule 8, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (dated 2020-07-15, p. 11)
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_11,consumer,hi,उपभोक्ता संरक्षण अधिनियम 2019 के तहत शिकायत कहाँ दर्ज की जा सकती है?,Section 34; Section 35,0.8079,answered,"Section 17 (Consumer Protection Act, 2019, 2026-09-01); Section 35 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,1.53,"उपभोक्ता संरक्षण अधिनियम, 2019 (Consumer Protection Act, 2019) के दिनांक 2026-09-01 के दस्तावेजों के अनुसार, शिकायत दर्ज करने के संबंध में निम्नलिखित प्रावधान दिए गए हैं:
+
+1. उपभोक्ता अधिकारों के उल्लंघन, अनुचित व्यापार प्रथाओं (unfair trade practices), या भ्रामक विज्ञापनों (जो उपभोक्ताओं के हितों के प्रतिकूल हों) से संबंधित शिकायत लिखित रूप में या इलेक्ट्रॉनिक माध्यम से निम्नलिखित में से किसी एक प्राधिकारी को भेजी जा सकती है (Section 17, 2026-09-01):
+   - जिला कलेक्टर (District Collector)
+   - क्षेत्रीय कार्यालय के आयुक्त (Commissioner of regional office)
+   - केंद्रीय प्राधिकरण (Central Authority)
+
+2. बेचे गए या वितरित किए गए सामान, प्रदान की गई सेवाओं, या अनुचित व्यापार प्रथाओं से संबंधित शिकायत District Commission (जिला आयोग) में निम्नलिखित द्वारा दायर की जा सकती है (Section 35, 2026-09-01):
+   - स्वयं उपभोक्ता (consumer)
+   - कोई भी मान्यता प्राप्त उपभोक्ता संघ (recognised consumer association), चाहे उपभोक्ता उसका सदस्य हो या नहीं
+   - एक या अधिक उपभोक्ता, समान हित वाले कई उपभोक्ताओं की ओर से District Commission की अनुमति लेकर
+   - केंद्र सरकार, केंद्रीय प्राधिकरण या राज्य सरकार
+
+क्या आपकी शिकायत किसी सामान/सेवा से संबंधित है या भ्रामक विज्ञापन/अनुचित व्यापार प्रथाओं से?
+
+स्रोत / Sources:
+- Section 17, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 16)
+- Section 35, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 21)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_12,consumer,hi,उपभोक्ता शिकायत दर्ज करने की समय सीमा क्या है?,Section 69,0.7772,answered,"Section 69 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,3.22,"उपभोक्ता शिकायत दर्ज करने की समय सीमा के संबंध में Consumer Protection Act, 2019 (दिनांक 2026-09-01) के तहत निम्नलिखित प्रावधान दिए गए हैं:
+
+1. District Commission, State Commission या National Commission किसी भी शिकायत को तब तक स्वीकार नहीं करेंगे जब तक कि वह उस तिथि से **दो वर्ष** के भीतर दायर न की जाए जिस तिथि को कार्रवाई का कारण (cause of action) उत्पन्न हुआ हो (Section 69, Consumer Protection Act, 2019, दिनांक 2026-09-01)।
+2. उपर्युक्त दो वर्ष की अवधि के बाद भी शिकायत का मनोरंजन (entertain) किया जा सकता है, यदि complainant District Commission, State Commission या National Commission को यह संतुष्ट कर दे कि उसके पास उस अवधि के भीतर शिकायत दर्ज न करने का पर्याप्त कारण (sufficient cause) था, बशर्ते Commission इस प्रकार की देरी को माफ करने के अपने कारणों को दर्ज करे (Section 69, Consumer Protection Act, 2019, दिनांक 2026-09-01)।
+
+स्रोत / Sources:
+- Section 69, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 30)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_13,consumer,hi,जिला आयोग के आदेश के खिलाफ राज्य आयोग में अपील कितने दिनों में कर सकते हैं?,Section 41,0.7729,answered,"Section 41 (Consumer Protection Act, 2019, 2026-09-01); Section 73 (Consumer Protection Act, 2019, 2026-09-01); Rule 11 (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, 2020-07-15)",True,,True,4.13,"जिला आयोग के आदेश के खिलाफ राज्य आयोग में अपील करने की अवधि निम्नलिखित है:
+
+Consumer Protection Act, 2019 (दिनांक 2026-09-01) की Section 41 के अनुसार, जिला आयोग के आदेश से असंतुष्ट कोई भी व्यक्ति तथ्यों या कानून के आधार पर आदेश की तारीख से **पैंतालीस (45) दिनों** की अवधि के भीतर राज्य आयोग में अपील कर सकता है।
+
+इसके अलावा, Consumer Protection Act, 2019 (दिनांक 2026-09-01) की Section 73 के अनुसार, Section 72 की उप-धारा (1) के तहत पारित आदेश के खिलाफ अपील **तीस (30) दिनों** की अवधि के भीतर की जाएगी।
+
+राज्य आयोग में अपील दाखिल करने की प्रक्रिया (Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020, दिनांक 2020-07-15 के Rule 11 के अनुसार):
+
+1. अपीलार्थी या उसके अधिकृत एजेंट द्वारा राज्य आयोग को व्यक्तिगत रूप से या पावती सहित पंजीकृत डाक (registered post with acknowledgment due) के माध्यम से एक ज्ञापन (Memorandum) प्रस्तुत किया जाना चाहिए। (Rule 11(1))
+2. प्रत्येक ज्ञापन को अधिमानतः टाइप किया हुआ या सुपाठ्य लिखावट में होना चाहिए, जिसमें बिना किसी तर्क या विवरण के अलग-अलग शीर्षकों के तहत अपील के आधार स्पष्ट रूप से और क्रमिक रूप से क्रमांकित होने चाहिए। (Rule 11(2))
+3. प्रत्येक ज्ञापन के साथ जिला आयोग के आदेश की प्रमाणित प्रति और अपील के आधारों का समर्थन करने के लिए आवश्यक अन्य दस्तावेज संलग्न होने चाहिए। (Rule 11(3))
+4. यदि अपील Section 41 में निर्दिष्ट सीमा अवधि समाप्त होने के बाद प्रस्तुत की जाती है, तो ज्ञापन के साथ एक शपथ पत्र द्वारा समर्थित आवेदन संलग्न किया जाना चाहिए, जिसमें पर्याप्त कारण बताए गए हों कि अपील समय पर क्यों नहीं की जा सकी। (Rule 11(4))
+5. अपीलार्थी को आधिकारिक उद्देश्यों के लिए राज्य आयोग को ज्ञापन की चार प्रतियां जमा करनी होंगी। (Rule 11(5))
+
+स्रोत / Sources:
+- Section 41, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 25)
+- Section 73, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 31)
+- Rule 11, Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020 & General Rules, 2020 (दस्तावेज़ तिथि 2020-07-15, p. 12)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_14,consumer,hi,जिला आयोग की आर्थिक क्षेत्राधिकार सीमा कितनी है?,Rule 3,0.7277,answered,"Rule 3 (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021, 2021-12-30); Section 34 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,3.97,"जिला आयोग (District Commission) के आर्थिक क्षेत्राधिकार के अनुसार, यदि भुगतान किए गए सामान या सेवाओं का मूल्य पचास लाख रुपये से अधिक नहीं है (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 के Rule 3, दिनांक 2021-12-30 के अनुसार), या उपभोक्ता संरक्षण अधिनियम, 2019 की Section 34 (दिनांक 2026-09-01) के तहत एक करोड़ रुपये से अधिक नहीं है, तो जिला आयोग ऐसी शिकायतों पर विचार कर सकता है।
+
+स्रोत / Sources:
+- Rule 3, Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (दस्तावेज़ तिथि 2021-12-30, p. 1)
+- Section 34, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 20)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
+ans_cpa_15,consumer,hi,राज्य आयोग का आर्थिक क्षेत्राधिकार क्या है?,Rule 4,0.6896,answered,"Rule 4 (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021, 2021-12-30); Section 47 (Consumer Protection Act, 2019, 2026-09-01)",True,,True,1.88,"राज्य आयोग (State Commission) का आर्थिक क्षेत्राधिकार (pecuniary jurisdiction) उपभोक्ता संरक्षण (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (दिनांक 2021-12-30) के Rule 4 और Consumer Protection Act, 2019 (दिनांक 2026-09-01) की Section 47 के अंतर्गत निर्धारित किया गया है:
+
+1. Rule 4 और Section 47 के अनुसार, राज्य आयोग को उन शिकायतों पर विचार करने का अधिकार (jurisdiction) है जहाँ भुगतान किए गए माल या सेवाओं का मूल्य (value of goods or services paid as consideration) पचास लाख रुपये से अधिक है, लेकिन दो करोड़ रुपये से अधिक नहीं है (Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021, Rule 4; Consumer Protection Act, 2019, Section 47)।
+
+स्रोत / Sources:
+- Rule 4, Consumer Protection (Jurisdiction of the District Commission, the State Commission and the National Commission) Rules, 2021 (दस्तावेज़ तिथि 2021-12-30, p. 1)
+- Section 47, Consumer Protection Act, 2019 (दस्तावेज़ तिथि 2026-09-01 (अधिनियम वर्ष: 2019), p. 26)
+
+यह केवल सामान्य जानकारी है, कानूनी सलाह नहीं है।
+
+This is general information, not legal advice",PENDING_HUMAN_REVIEW,
