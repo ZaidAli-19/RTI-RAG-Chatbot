@@ -9,7 +9,9 @@ from unittest.mock import MagicMock, patch
 from app.app import (
     DEFAULT_CITATIONS_PLACEHOLDER,
     DEFAULT_PASSAGES_PLACEHOLDER,
+    _detect_example_language,
     build_app,
+    build_dark_theme,
     format_assistant_message,
     format_citations_markdown,
     format_passages_markdown,
@@ -333,6 +335,16 @@ class GradioAppBuildTests(unittest.TestCase):
         joined = " ".join(labels).lower()
         self.assertNotIn("fixed_500_100", joined)
         self.assertNotIn("chunking", joined)
+        comp_types = {str(comp.get("type", "")) for comp in config.get("components", [])}
+        self.assertIn("sidebar", comp_types)
+        self.assertIn("chatbot", comp_types)
+
+    def test_dark_theme_and_example_language_detection(self) -> None:
+        theme = build_dark_theme()
+        self.assertIsNotNone(theme)
+        self.assertEqual(theme.body_background_fill_dark, "#131314")
+        self.assertEqual(_detect_example_language("How do I file an RTI?"), "English")
+        self.assertEqual(_detect_example_language("RTI आवेदन कैसे करें?"), "Hindi")
 
 
 if __name__ == "__main__":

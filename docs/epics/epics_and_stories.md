@@ -177,8 +177,16 @@ Before or alongside the coding stories, these steps must be performed by you:
 ### Story 6.2 — Stretch Goal: Draft RTI Application Template Generator
 *As a citizen user, I want to answer a few guided prompts and receive a fill-in RTI application draft clearly marked as a draft to verify.*
 - **Tasks:**
-  - [ ] T6.2.1: Add a guided form/tab in `app/app.py` collecting applicant details, public authority, information sought, and fee/BPL status.
-  - [ ] T6.2.2: Generate a structured RTI application template clearly watermarked/labeled as a **draft to check before submission** (with `"This is general information, not legal advice"`).
+  - [x] T6.2.1: Add a guided form/tab in `app/app.py` collecting applicant details, public authority, information sought, and fee/BPL status.
+  - [x] T6.2.2: Generate a structured RTI application template clearly watermarked/labeled as a **draft to check before submission** (with `"This is general information, not legal advice"`).
+
+### Story 6.3 — Dark-Mode Chatbot UI Redesign (Gemini / Antigravity Style)
+*As a citizen user, I want a refined, dark-mode, full-viewport chatbot interface with crisp English and Devanagari typography and a clear conversation-first layout.*
+- **Tasks:**
+  - [x] T6.3.1: Add custom dark-mode Gradio 6 theme (`build_dark_theme()`) with `Inter`, `Noto Sans Devanagari`, and `JetBrains Mono` typography and forced dark-mode `head` hook.
+  - [x] T6.3.2: Redesign `app/app.py` into a proper chatbot layout: collapsible left `gr.Sidebar`, full-height chat stage with embedded starter prompt chips and floating bottom pill composer, subtle bilingual disclaimer line, and tabbed right `Citations` / `Source Passages` rail.
+  - [x] T6.3.3: Align the `Generate RTI Draft` tab with the same dark aesthetic and clean 2-column grouped layout.
+  - [x] T6.3.4: Update/run offline UI unit tests and verify live HTTP 200 launch.
 
 ---
 

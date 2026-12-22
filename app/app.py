@@ -152,26 +152,380 @@ _REFUSAL_EXPLANATIONS: dict[str, tuple[str, str]] = {
     ),
 }
 
+_FORCE_DARK_HEAD: str = """
+<meta name="color-scheme" content="dark">
+<script>
+(() => {
+    const applyDark = () => {
+        document.documentElement.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+        if (document.body) {
+            document.body.classList.add('dark');
+            document.body.style.colorScheme = 'dark';
+        }
+    };
+    applyDark();
+    document.addEventListener('DOMContentLoaded', applyDark);
+    new MutationObserver(applyDark).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+    });
+})();
+</script>
+"""
+
+CHAT_EMPTY_PLACEHOLDER: str = (
+    "<div class='crg-empty-state'>"
+    "<h2>Hello, how can I help?</h2>"
+    "<p>Ask about India's RTI Act &amp; Rules or Consumer Protection Act &amp; Rules. "
+    "Answers cite exact sections, dates, and English source text.</p>"
+    "</div>"
+)
+
+CHAT_STARTER_EXAMPLES: list[dict[str, str]] = [
+    {
+        "text": "How do I file an RTI application and where should I submit it?",
+        "display_text": "File an RTI application",
+    },
+    {
+        "text": "Where can I file a consumer complaint under the Consumer Protection Act, 2019?",
+        "display_text": "File a consumer complaint",
+    },
+    {
+        "text": "RTI आवेदन कैसे दायर करें और इसे कहाँ जमा करना होता है?",
+        "display_text": "RTI आवेदन कैसे करें?",
+    },
+    {
+        "text": "उपभोक्ता संरक्षण अधिनियम 2019 के तहत शिकायत कहाँ दर्ज की जा सकती है?",
+        "display_text": "उपभोक्ता शिकायत कहाँ करें?",
+    },
+]
+
+
+def _detect_example_language(text: str) -> str:
+    """Return `'Hindi'` when a starter prompt contains Devanagari script."""
+    if any("\u0900" <= ch <= "\u097f" for ch in text):
+        return "Hindi"
+    return "English"
+
+
+def build_dark_theme() -> gr.themes.Base:
+    """Build a minimal Gemini-inspired dark Gradio 6 theme."""
+    sans_fonts = [
+        gr.themes.GoogleFont("Inter"),
+        gr.themes.GoogleFont("Noto Sans Devanagari"),
+        "system-ui",
+        "-apple-system",
+        "Segoe UI",
+        "sans-serif",
+    ]
+    mono_fonts = [
+        gr.themes.GoogleFont("JetBrains Mono"),
+        "ui-monospace",
+        "SFMono-Regular",
+        "Consolas",
+        "monospace",
+    ]
+    theme = gr.themes.Base(
+        primary_hue="blue",
+        secondary_hue="slate",
+        neutral_hue="slate",
+        text_size="md",
+        spacing_size="md",
+        radius_size="lg",
+        font=sans_fonts,
+        font_mono=mono_fonts,
+    )
+    return theme.set(
+        # Gemini dark palette
+        body_background_fill="#131314",
+        body_background_fill_dark="#131314",
+        body_text_color="#e3e3e3",
+        body_text_color_dark="#e3e3e3",
+        body_text_color_subdued="#9aa0a6",
+        body_text_color_subdued_dark="#9aa0a6",
+        background_fill_primary="#131314",
+        background_fill_primary_dark="#131314",
+        background_fill_secondary="#1e1f20",
+        background_fill_secondary_dark="#1e1f20",
+        # Subtle hairline borders
+        border_color_primary="rgba(255, 255, 255, 0.08)",
+        border_color_primary_dark="rgba(255, 255, 255, 0.08)",
+        border_color_accent="#8ab4f8",
+        border_color_accent_dark="#8ab4f8",
+        border_color_accent_subdued="rgba(138, 180, 248, 0.28)",
+        border_color_accent_subdued_dark="rgba(138, 180, 248, 0.28)",
+        # Minimal flat blocks & inputs
+        block_background_fill="#1e1f20",
+        block_background_fill_dark="#1e1f20",
+        block_border_color="rgba(255, 255, 255, 0.08)",
+        block_border_color_dark="rgba(255, 255, 255, 0.08)",
+        block_border_width="1px",
+        block_label_text_color="#9aa0a6",
+        block_label_text_color_dark="#9aa0a6",
+        block_title_text_color="#e3e3e3",
+        block_title_text_color_dark="#e3e3e3",
+        block_shadow="none",
+        block_shadow_dark="none",
+        input_background_fill="#1e1f20",
+        input_background_fill_dark="#1e1f20",
+        input_border_color="rgba(255, 255, 255, 0.12)",
+        input_border_color_dark="rgba(255, 255, 255, 0.12)",
+        input_border_color_focus="#8ab4f8",
+        input_border_color_focus_dark="#8ab4f8",
+        input_placeholder_color="#7e848c",
+        input_placeholder_color_dark="#7e848c",
+        input_radius="24px",
+        input_shadow="none",
+        input_shadow_dark="none",
+        # Buttons
+        button_primary_background_fill="#8ab4f8",
+        button_primary_background_fill_dark="#8ab4f8",
+        button_primary_background_fill_hover="#a8c7fa",
+        button_primary_background_fill_hover_dark="#a8c7fa",
+        button_primary_text_color="#0d1117",
+        button_primary_text_color_dark="#0d1117",
+        button_primary_border_color="transparent",
+        button_primary_border_color_dark="transparent",
+        button_secondary_background_fill="#282a2c",
+        button_secondary_background_fill_dark="#282a2c",
+        button_secondary_background_fill_hover="#333639",
+        button_secondary_background_fill_hover_dark="#333639",
+        button_secondary_text_color="#e3e3e3",
+        button_secondary_text_color_dark="#e3e3e3",
+        button_secondary_border_color="rgba(255, 255, 255, 0.08)",
+        button_secondary_border_color_dark="rgba(255, 255, 255, 0.08)",
+        # Accents & links
+        link_text_color="#8ab4f8",
+        link_text_color_dark="#8ab4f8",
+        link_text_color_hover="#a8c7fa",
+        link_text_color_hover_dark="#a8c7fa",
+        color_accent_soft="rgba(138, 180, 248, 0.12)",
+        color_accent_soft_dark="rgba(138, 180, 248, 0.12)",
+    )
+
+
 _CUSTOM_CSS: str = """
-.crg-header {
-    padding: 0.75rem 1rem;
-    border-radius: 0.6rem;
-    border: 1px solid var(--border-color-primary);
-    background: var(--background-fill-secondary);
+/* === Minimal Gemini-Style Dark CSS (Zero Layout Hacks / Zero Overlap) === */
+html, body, .gradio-container {
+    background: #131314 !important;
+    color: #e3e3e3 !important;
+    font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
 }
-.crg-disclaimer {
-    padding: 0.65rem 1rem;
-    border-radius: 0.5rem;
-    border-left: 4px solid #b45309;
-    background: #fef3c7;
-    color: #78350f;
+footer {
+    display: none !important;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+}
+
+/* Left Sidebar: calm, clean, natural spacing */
+.crg-sidebar {
+    background: #1a1b1e !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+.crg-brand {
+    padding: 0.25rem 0 0.75rem 0;
+}
+.crg-brand-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: #f1f3f4;
+    line-height: 1.25;
+}
+.crg-brand-sub {
+    font-size: 0.78rem;
+    color: #9aa0a6;
+    margin-top: 2px;
+}
+.crg-new-chat-btn button {
+    border-radius: 999px !important;
+    font-weight: 500 !important;
+}
+.crg-sidebar-note {
+    font-size: 0.76rem;
+    color: #80868b;
+    line-height: 1.5;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.crg-sidebar-note p {
+    margin: 0 !important;
+}
+
+/* Centered single-column chat container */
+.crg-chat-shell {
+    max-width: 820px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 0.5rem !important;
+    gap: 0.75rem !important;
+}
+.crg-draft-shell {
+    max-width: 1060px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 0.5rem !important;
+}
+
+/* Top tabs: quiet & minimal */
+.crg-tabs > div[role="tablist"] {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.crg-tabs button[role="tab"] {
+    font-size: 0.88rem !important;
+    font-weight: 500 !important;
+    color: #9aa0a6 !important;
+    padding: 0.5rem 0.9rem !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    background: transparent !important;
+}
+.crg-tabs button[role="tab"][aria-selected="true"] {
+    color: #e3e3e3 !important;
+    border-bottom-color: #8ab4f8 !important;
+}
+
+/* Open Gemini-style chatbot stream */
+.crg-chatbot {
+    background: transparent !important;
+    border: none !important;
+}
+.crg-chatbot [data-testid="user"] {
+    background: #282a2c !important;
+    border: none !important;
+    border-radius: 18px !important;
+    color: #f1f3f4 !important;
+}
+.crg-chatbot [data-testid="bot"] {
+    background: transparent !important;
+    border: none !important;
+    color: #e3e3e3 !important;
+    line-height: 1.72 !important;
+}
+.crg-chatbot [data-testid="bot"] p,
+.crg-chatbot [data-testid="bot"] li {
+    line-height: 1.72 !important;
+}
+.crg-chatbot code {
+    font-family: "JetBrains Mono", ui-monospace, monospace !important;
+    font-size: 0.85em !important;
+}
+
+/* Minimal empty greeting */
+.crg-empty-state {
+    max-width: 520px;
+    margin: 2rem auto 0.75rem auto;
+    text-align: center;
+    padding: 0 1rem;
+}
+.crg-empty-state h2 {
+    font-size: 1.75rem;
     font-weight: 500;
+    letter-spacing: -0.025em;
+    color: #e3e3e3;
+    margin: 0 0 0.5rem 0;
 }
-.crg-disclaimer p {
+.crg-empty-state p {
+    font-size: 0.92rem;
+    color: #9aa0a6;
+    line-height: 1.55;
     margin: 0;
 }
-.crg-panel {
-    line-height: 1.5;
+
+/* Starter chips */
+.crg-chatbot .example {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 14px !important;
+    color: #d7dbe0 !important;
+}
+.crg-chatbot .example:hover {
+    background: #282a2c !important;
+    border-color: rgba(138, 180, 248, 0.4) !important;
+}
+
+/* Subtle disclaimer caption below composer */
+.crg-disclaimer-caption {
+    text-align: center !important;
+    font-size: 0.75rem !important;
+    color: #80868b !important;
+}
+.crg-disclaimer-caption p {
+    margin: 0 !important;
+    color: #80868b !important;
+}
+
+/* Clean sources accordion below chat */
+.crg-sources-accordion {
+    background: #1a1b1e !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    border-radius: 14px !important;
+}
+.crg-status-line {
+    font-size: 0.80rem !important;
+    color: #9aa0a6 !important;
+}
+.crg-status-line p {
+    margin: 0 !important;
+}
+.crg-source-md {
+    font-size: 0.86rem !important;
+    color: #cfd5dd !important;
+    line-height: 1.6 !important;
+}
+.crg-source-md code {
+    font-family: "JetBrains Mono", ui-monospace, monospace !important;
+    font-size: 0.8em !important;
+    color: #a8c7fa !important;
+}
+.crg-source-md blockquote {
+    border-left: 2px solid #8ab4f8 !important;
+    background: #151618 !important;
+    border-radius: 0 8px 8px 0 !important;
+    padding: 0.55rem 0.85rem !important;
+    margin: 0.45rem 0 0.85rem 0 !important;
+    color: #c7cdd6 !important;
+}
+
+/* RTI Draft tab */
+.crg-draft-subtitle {
+    color: #9aa0a6 !important;
+    font-size: 0.88rem !important;
+    margin-bottom: 0.5rem !important;
+}
+.crg-draft-subtitle p {
+    margin: 0 !important;
+}
+.crg-section-label {
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.08em !important;
+    color: #8ab4f8 !important;
+    margin-top: 0.5rem !important;
+}
+.crg-section-label p {
+    margin: 0 !important;
+}
+.crg-draft-preview textarea {
+    font-family: "JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace !important;
+    font-size: 0.82rem !important;
+    line-height: 1.55 !important;
 }
 """
 
@@ -761,7 +1115,7 @@ def build_app(
     *,
     pipeline: Optional[QueryPipeline] = None,
 ) -> gr.Blocks:
-    """Build and return the Gradio Blocks interface for Citizen Rights Guide."""
+    """Build and return the dark-mode Gradio 6 Blocks interface."""
 
     def _on_submit(
         question: str,
@@ -775,184 +1129,225 @@ def build_app(
             pipeline=pipeline,
         )
 
+    def _on_example_select(
+        evt: gr.SelectData,
+        history: Optional[list[dict[str, str]]],
+    ) -> tuple[list[dict[str, str]], str, str, str, str, str]:
+        raw_value = evt.value
+        question = ""
+        if isinstance(raw_value, dict):
+            msg = raw_value.get("message")
+            if isinstance(msg, dict) and isinstance(msg.get("text"), str):
+                question = msg["text"]
+            elif isinstance(raw_value.get("text"), str):
+                question = raw_value["text"]
+        elif isinstance(raw_value, str):
+            question = raw_value
+
+        detected_lang = _detect_example_language(question)
+        updated_hist, citations_md, passages_md, status_md, cleared = handle_query(
+            question,
+            detected_lang,
+            history,
+            pipeline=pipeline,
+        )
+        return updated_hist, citations_md, passages_md, status_md, cleared, detected_lang
+
     with gr.Blocks(title=APP_TITLE) as demo:
-        with gr.Column(elem_classes=["crg-header"]):
+        with gr.Sidebar(
+            position="left",
+            open=True,
+            width=250,
+            elem_classes=["crg-sidebar"],
+        ):
+            gr.HTML(
+                "<div class='crg-brand'>"
+                "<div class='crg-brand-title'>Citizen Rights Guide</div>"
+                "<div class='crg-brand-sub'>RTI &amp; Consumer Protection</div>"
+                "</div>"
+            )
+            new_chat_btn = gr.Button(
+                "+  New chat",
+                variant="secondary",
+                elem_classes=["crg-new-chat-btn"],
+            )
+            language_radio = gr.Radio(
+                choices=LANGUAGE_CHOICES,
+                value="English",
+                label="Response Language",
+            )
             gr.Markdown(
-                f"# {APP_TITLE}\n\n"
-                "Ask questions in **English** or **Hindi** about the indexed official "
-                "statutes: *Right to Information Act, 2005*, *RTI Rules, 2012*, "
-                "*Consumer Protection Act, 2019*, *Consumer Disputes Redressal Commissions "
-                "Rules, 2020*, and *Jurisdiction Rules, 2021*.\n\n"
-                "**Privacy note:** Please do **not** enter sensitive personal details "
-                "(Aadhaar, PAN, bank details, phone numbers, or case identifiers), "
-                "especially when running against free-tier APIs."
+                "Grounded on official **RTI Act/Rules** & **Consumer Protection "
+                "Act/Rules**. Avoid entering personal IDs or phone numbers.",
+                elem_classes=["crg-sidebar-note"],
             )
 
-        gr.Markdown(
-            f"**{MANDATORY_DISCLAIMER}.** &nbsp;|&nbsp; {HINDI_DISCLAIMER_NOTE}",
-            elem_classes=["crg-disclaimer"],
-        )
-
-        with gr.Tabs():
+        with gr.Tabs(elem_classes=["crg-tabs"]):
             with gr.Tab("Ask Citizen Rights Guide"):
-                with gr.Row():
-                    with gr.Column(scale=3):
-                        language_radio = gr.Radio(
-                            choices=LANGUAGE_CHOICES,
-                            value="English",
-                            label="Response Language / उत्तर की भाषा",
-                            info=(
-                                "Hindi queries are searched directly against official English "
-                                "statutes without pre-translation; original English passages "
-                                "remain visible for verification."
-                            ),
+                with gr.Column(elem_classes=["crg-chat-shell"]):
+                    chatbot = gr.Chatbot(
+                        label="Conversation",
+                        show_label=False,
+                        container=False,
+                        layout="bubble",
+                        height=470,
+                        buttons=["copy"],
+                        placeholder=CHAT_EMPTY_PLACEHOLDER,
+                        examples=CHAT_STARTER_EXAMPLES,
+                        elem_classes=["crg-chatbot"],
+                    )
+                    question_box = gr.Textbox(
+                        label="Your Question / आपका प्रश्न",
+                        show_label=False,
+                        container=False,
+                        placeholder="Ask Citizen Rights Guide (English or Hindi)...",
+                        lines=1,
+                        max_lines=4,
+                        submit_btn="Send",
+                    )
+                    gr.Markdown(
+                        f"{MANDATORY_DISCLAIMER}. · {HINDI_DISCLAIMER_NOTE}",
+                        elem_classes=["crg-disclaimer-caption"],
+                    )
+                    with gr.Accordion(
+                        "Sources & Verbatim Passages",
+                        open=False,
+                        elem_classes=["crg-sources-accordion"],
+                    ):
+                        status_md = gr.Markdown(
+                            value="",
+                            elem_classes=["crg-status-line"],
                         )
-                        chatbot = gr.Chatbot(
-                            label="Conversation",
-                            height=460,
-                            buttons=["copy"],
-                            placeholder=(
-                                "Ask an RTI or Consumer Protection question below, or pick "
-                                "an example starter question."
-                            ),
-                        )
-                        question_box = gr.Textbox(
-                            label="Your Question / आपका प्रश्न",
-                            placeholder=(
-                                "Example: What is the time limit for a CPIO to reply to an RTI request?"
-                            ),
-                            lines=2,
-                        )
-                        with gr.Row():
-                            send_btn = gr.Button("Send", variant="primary", scale=2)
-                            clear_btn = gr.Button("Clear Chat", variant="secondary", scale=1)
-
-                        gr.Examples(
-                            examples=EXAMPLE_QUESTIONS,
-                            inputs=[question_box, language_radio],
-                            label="Example Questions (English & Hindi)",
-                        )
-
-                    with gr.Column(scale=2, elem_classes=["crg-panel"]):
-                        status_md = gr.Markdown(value="", label="Status")
-                        with gr.Accordion("Cited Sources & Document Dates", open=True):
-                            citations_md = gr.Markdown(
-                                value=DEFAULT_CITATIONS_PLACEHOLDER,
-                                buttons=["copy"],
-                            )
-                        with gr.Accordion("Original Verbatim Source Passages", open=True):
-                            passages_md = gr.Markdown(
-                                value=DEFAULT_PASSAGES_PLACEHOLDER,
-                                buttons=["copy"],
-                            )
+                        with gr.Tabs():
+                            with gr.Tab("Citations"):
+                                citations_md = gr.Markdown(
+                                    value=DEFAULT_CITATIONS_PLACEHOLDER,
+                                    buttons=["copy"],
+                                    elem_classes=["crg-source-md"],
+                                )
+                            with gr.Tab("Source Passages"):
+                                passages_md = gr.Markdown(
+                                    value=DEFAULT_PASSAGES_PLACEHOLDER,
+                                    buttons=["copy"],
+                                    elem_classes=["crg-source-md"],
+                                )
 
                 outputs = [chatbot, citations_md, passages_md, status_md, question_box]
-                send_btn.click(
-                    fn=_on_submit,
-                    inputs=[question_box, language_radio, chatbot],
-                    outputs=outputs,
-                )
                 question_box.submit(
                     fn=_on_submit,
                     inputs=[question_box, language_radio, chatbot],
                     outputs=outputs,
                 )
-                clear_btn.click(
+                chatbot.example_select(
+                    fn=_on_example_select,
+                    inputs=[chatbot],
+                    outputs=outputs + [language_radio],
+                )
+                new_chat_btn.click(
                     fn=handle_clear,
                     inputs=[],
                     outputs=outputs,
                 )
 
             with gr.Tab("Generate RTI Draft"):
-                gr.Markdown(
-                    "### Draft RTI Application Template Generator (No LLM Used)\n\n"
-                    "Prepare a structured **Section 6(1) Right to Information Act, 2005** "
-                    "draft application deterministically in English or Hindi. "
-                    "**Privacy note:** Inputs and generated drafts stay strictly in memory "
-                    "(or your temporary `.txt` download) and are **never** saved to MongoDB "
-                    "Atlas or server repository folders."
-                )
-                with gr.Row():
-                    with gr.Column(scale=3):
-                        draft_lang = gr.Radio(
-                            choices=LANGUAGE_CHOICES,
-                            value="English",
-                            label="Template Language / टेम्पलेट भाषा",
-                        )
-                        applicant_name = gr.Textbox(
-                            label="Applicant Name *",
-                            placeholder="Aarav Sharma (fictional example)",
-                        )
-                        applicant_address = gr.Textbox(
-                            label="Applicant Postal Address *",
-                            placeholder="Flat 101, Example Residency, New Delhi - 110001",
-                            lines=2,
-                        )
-                        applicant_contact = gr.Textbox(
-                            label="Applicant Contact (Email / Phone, optional)",
-                            placeholder="example@email.com / 98XXXXXXXX",
-                        )
-                        public_authority = gr.Textbox(
-                            label="Public Authority Name *",
-                            placeholder="Ministry / Department / Municipal Corporation name",
-                        )
-                        pio_address = gr.Textbox(
-                            label="PIO Designation & Office Address *",
-                            placeholder="Central/State Public Information Officer, Office Address, PIN",
-                            lines=2,
-                        )
-                        draft_subject = gr.Textbox(
-                            label="Subject / Brief Description (optional)",
-                            placeholder="Status of road repair work in Ward 12",
-                        )
-                        information_sought = gr.Textbox(
-                            label="Specific Information / Records Sought *",
-                            placeholder=(
-                                "1. Copy of approved work order...\n"
-                                "2. Completion date and inspection report..."
-                            ),
-                            lines=5,
-                        )
-                        period_covered = gr.Textbox(
-                            label="Period Covered (optional)",
-                            placeholder="01 Jan 2025 – 31 Dec 2025",
-                        )
-                        fee_status = gr.Radio(
-                            choices=FEE_STATUS_CHOICES,
-                            value=FEE_STATUS_LABEL_FEE_PAYING,
-                            label="Fee / BPL Status *",
-                        )
-                        payment_details = gr.Textbox(
-                            label="Payment Reference / Mode (optional, fee-paying only)",
-                            placeholder=(
-                                "e.g., Indian Postal Order / Demand Draft / Online RTI Portal receipt"
-                            ),
-                            visible=True,
-                        )
-                        preferred_format = gr.Textbox(
-                            label="Preferred Format of Information (optional)",
-                            placeholder="Certified photocopies / Inspection of records / Electronic copy",
-                        )
-                        with gr.Row():
-                            generate_draft_btn = gr.Button(
-                                "Generate Draft", variant="primary", scale=2
+                with gr.Column(elem_classes=["crg-draft-shell"]):
+                    gr.Markdown(
+                        "Draft a **Section 6(1) RTI Act, 2005** application in English or "
+                        "Hindi. Deterministic template (no LLM); stays in memory only.",
+                        elem_classes=["crg-draft-subtitle"],
+                    )
+                    with gr.Row():
+                        with gr.Column(scale=3):
+                            draft_lang = gr.Radio(
+                                choices=LANGUAGE_CHOICES,
+                                value="English",
+                                label="Template Language",
                             )
-                            clear_draft_btn = gr.Button(
-                                "Clear Form", variant="secondary", scale=1
+                            gr.Markdown("Applicant", elem_classes=["crg-section-label"])
+                            with gr.Row():
+                                applicant_name = gr.Textbox(
+                                    label="Applicant Name *",
+                                    placeholder="Aarav Sharma",
+                                )
+                                applicant_contact = gr.Textbox(
+                                    label="Contact (optional)",
+                                    placeholder="email / phone",
+                                )
+                            applicant_address = gr.Textbox(
+                                label="Postal Address *",
+                                placeholder="Flat 101, Example Residency, New Delhi - 110001",
+                                lines=2,
                             )
+                            gr.Markdown(
+                                "Public Authority & PIO",
+                                elem_classes=["crg-section-label"],
+                            )
+                            public_authority = gr.Textbox(
+                                label="Public Authority Name *",
+                                placeholder="Ministry / Department / Municipal Corporation",
+                            )
+                            pio_address = gr.Textbox(
+                                label="PIO Designation & Office Address *",
+                                placeholder="Central/State PIO, Office Address, PIN",
+                                lines=2,
+                            )
+                            gr.Markdown(
+                                "Request Details",
+                                elem_classes=["crg-section-label"],
+                            )
+                            with gr.Row():
+                                draft_subject = gr.Textbox(
+                                    label="Subject (optional)",
+                                    placeholder="Status of road repair work",
+                                )
+                                period_covered = gr.Textbox(
+                                    label="Period Covered (optional)",
+                                    placeholder="01 Jan 2025 - 31 Dec 2025",
+                                )
+                            information_sought = gr.Textbox(
+                                label="Specific Information / Records Sought *",
+                                placeholder="1. Copy of approved work order...\n2. Completion date...",
+                                lines=4,
+                            )
+                            with gr.Row():
+                                fee_status = gr.Radio(
+                                    choices=FEE_STATUS_CHOICES,
+                                    value=FEE_STATUS_LABEL_FEE_PAYING,
+                                    label="Fee / BPL Status *",
+                                )
+                                preferred_format = gr.Textbox(
+                                    label="Preferred Format (optional)",
+                                    placeholder="Certified copies / Inspection",
+                                )
+                            payment_details = gr.Textbox(
+                                label="Payment Reference / Mode (optional, fee-paying only)",
+                                placeholder="Indian Postal Order / Demand Draft / Online receipt",
+                                visible=True,
+                            )
+                            with gr.Row():
+                                generate_draft_btn = gr.Button(
+                                    "Generate Draft", variant="primary", scale=2
+                                )
+                                clear_draft_btn = gr.Button(
+                                    "Clear Form", variant="secondary", scale=1
+                                )
 
-                    with gr.Column(scale=2):
-                        draft_status_md = gr.Markdown(value="", label="Draft Status")
-                        draft_preview = gr.Textbox(
-                            label="Generated Draft Preview (Copy & Verify Before Submission)",
-                            lines=24,
-                            interactive=False,
-                            buttons=["copy"],
-                        )
-                        draft_download = gr.File(
-                            label="Download Draft (.txt)",
-                            interactive=False,
-                        )
+                        with gr.Column(scale=2):
+                            draft_status_md = gr.Markdown(
+                                value="",
+                                elem_classes=["crg-status-line"],
+                            )
+                            draft_preview = gr.Textbox(
+                                label="Draft Preview (Verify Before Submission)",
+                                lines=22,
+                                interactive=False,
+                                buttons=["copy"],
+                                elem_classes=["crg-draft-preview"],
+                            )
+                            draft_download = gr.File(
+                                label="Download Draft (.txt)",
+                                interactive=False,
+                            )
 
                 fee_status.change(
                     fn=handle_fee_status_change,
@@ -1003,7 +1398,7 @@ def build_app(
 
 
 def main() -> int:
-    """Launch the Gradio web server and close MongoDB cleanly on exit."""
+    """Launch the dark-mode Gradio web server and close MongoDB cleanly on exit."""
     missing = _check_missing_env_vars()
     if missing:
         names = ", ".join(missing)
@@ -1023,8 +1418,9 @@ def main() -> int:
             server_name=server_name,
             server_port=server_port,
             share=False,
-            theme=gr.themes.Soft(),
+            theme=build_dark_theme(),
             css=_CUSTOM_CSS,
+            head=_FORCE_DARK_HEAD,
         )
         return 0
     finally:
