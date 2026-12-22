@@ -55,6 +55,7 @@ from src.llm.prompts import (
     build_system_instruction,
     build_user_prompt,
     format_context_block,
+    format_history_block,
 )
 from src.llm.query_rewriter import (
     ContextualQueryRewriter,
@@ -116,6 +117,7 @@ __all__ = [
     "extract_number_words",
     "format_context_block",
     "format_document_date",
+    "format_history_block",
     "format_section_label",
     "format_unverified_number_warning",
     "is_not_found_response",

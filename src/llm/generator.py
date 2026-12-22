@@ -286,8 +286,8 @@ class AnswerGenerator:
         if retrieval_response.is_refused or not retrieval_response.results:
             return _build_refusal_answer(retrieval_response, resolved_language)
 
-        # Normalize optional session history (consumed by Story 8.3 prompt context).
-        _sanitized_history = normalize_conversation_history(history)
+        # Normalize optional session history (untrusted conversational context only).
+        sanitized_history = normalize_conversation_history(history)
 
         chunks = retrieval_response.results
         citations = _extract_citations(chunks)
@@ -295,7 +295,10 @@ class AnswerGenerator:
 
         system_instruction = build_system_instruction(resolved_language)
         user_prompt = build_user_prompt(
-            retrieval_response.query, chunks, language=resolved_language
+            retrieval_response.query,
+            chunks,
+            language=resolved_language,
+            history=sanitized_history,
         )
 
         client = self._get_client()

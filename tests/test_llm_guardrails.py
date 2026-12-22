@@ -312,6 +312,38 @@ class NumericFaithfulnessTests(unittest.TestCase):
         self.assertFalse(result.is_grounded)
         self.assertEqual(result.unverified_numbers, ["10", "15", "500"])
 
+    def test_history_number_never_whitelists_ungrounded_current_answer(self) -> None:
+        # Prior turn mentioned ₹10 (from RTI Rules 2012), but current chunk omits it.
+        rti_act_chunk = _make_chunk(
+            section_number="6",
+            content=(
+                "A person desiring information shall make a request in writing "
+                "accompanied by such fee as may be prescribed."
+            ),
+        )
+        mock_gemini = MagicMock()
+        mock_gemini.model = "gemini-3.5-flash-lite"
+        mock_gemini.generate.return_value = "1. Pay the ₹10 fee under Section 6."
+        generator = AnswerGenerator(gemini_client=mock_gemini)
+        resp = RetrievalResponse(
+            query="How much is the fee for that?",
+            results=[rti_act_chunk],
+            max_score=0.72,
+            threshold=0.40,
+            is_refused=False,
+        )
+        result = generator.generate(
+            resp,
+            language="en",
+            history=[
+                {"role": "user", "content": "What is the RTI Rules fee?"},
+                {"role": "assistant", "content": "The fee is ₹10 under Rule 3."},
+            ],
+        )
+        self.assertFalse(result.is_refused)
+        self.assertIn("10", result.unverified_numbers)
+        self.assertIn(GUARDRAIL_FLAG_UNVERIFIED_NUMBER, result.guardrail_flags)
+
 
 class AnswerGeneratorGuardrailIntegrationTests(unittest.TestCase):
     """Verify AnswerGenerator integrates pre-LLM and post-LLM Story 5.2 guardrails."""
