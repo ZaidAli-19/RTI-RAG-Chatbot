@@ -1,7 +1,7 @@
 # Story 5.1: Grounded Prompting & Structured Step-by-Step Output
 
 **Epic:** Epic 5 — Grounded LLM Generation & Guardrails (Google Gemini)  
-**Status:** Planned (Pending Review)
+**Status:** Completed (Offline Unit Tests Passing + Live Gemini Smoke Test Verified on `gemini-3.5-flash-lite`)
 
 ---
 
