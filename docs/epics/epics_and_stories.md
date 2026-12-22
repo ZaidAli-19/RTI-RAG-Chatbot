@@ -211,3 +211,49 @@ Before or alongside the coding stories, these steps must be performed by you:
 - **Tasks:**
   - [ ] T7.3.1: Write `models/model_card.md` documenting selected Voyage AI + Gemini models, data sources, evaluation scores, failure modes, and responsible-use boundaries.
   - [ ] T7.3.2: Update `README.md` moving completed components from "Planned" to "Implemented" and adding final run instructions.
+
+---
+
+## Epic 8: Conversational Intelligence & Response Quality
+
+> **Sequencing Note:** Planned improvement phase after the core RAG pipeline (Epics 1–6) and **recommended before finalizing Epic 7** so `04_evaluation.ipynb`, `models/model_card.md`, and `README.md` reflect the improved conversational chatbot. All stories preserve strict grounding, numbered procedural steps, mandatory disclaimers, bilingual support (`en`/`hi`), and the existing Python + Gemini + Voyage AI + MongoDB Atlas + Gradio stack (no LangChain, LangGraph, Redis, or persistent chat storage).
+
+### Story 8.1 — Conversation History Integration
+*As a citizen user asking follow-up questions in the Gradio chat interface, I want recent turns from my active session passed cleanly to the backend—without persistent storage or new frameworks—so follow-up questions can be understood in context.*  
+*(Spec: [`story_8_1_conversation_history_integration.md`](epic_8_conversational_intelligence_and_response_quality/story_8_1_conversation_history_integration.md))*
+- **Tasks:**
+  - [ ] T8.1.1: Define pure-Python history normalization, Gradio 6 content extraction, UI-boilerplate stripping, role filtering, and bounded turn/char windowing.
+  - [ ] T8.1.2: Wire optional `history` through `QueryPipeline`, `DefaultRAGPipeline.answer()`, and `handle_query()` (session-only; `+ New chat` resets cleanly).
+  - [ ] T8.1.3: Forward optional sanitized `history` into `AnswerGenerator.generate()` while keeping single-turn calls and pre-LLM refusals backward compatible.
+
+### Story 8.2 — Contextual Query Rewriting
+*As a citizen user asking natural follow-up questions, I want short contextual questions rewritten into standalone retrieval queries using our existing Gemini model—only when needed—so retrieval finds the right statutory section without wasting API calls.*  
+*(Spec: [`story_8_2_contextual_query_rewriting.md`](epic_8_conversational_intelligence_and_response_quality/story_8_2_contextual_query_rewriting.md))*
+- **Tasks:**
+  - [ ] T8.2.1: Implement deterministic rewrite gate (`needs_query_rewrite`) skipping first turn, standalone queries, and blocked queries (0 extra API calls).
+  - [ ] T8.2.2: Implement `ContextualQueryRewriter` (`src/llm/query_rewriter.py`) reusing `GeminiClient`, preserving intent/numbers/topic switches, checking rewritten output against guardrails, and falling back safely to the original query on errors.
+  - [ ] T8.2.3: Wire rewriter into `DefaultRAGPipeline.answer()` before `retrieve()`, keeping `AnswerGenerator` anchored on the original user question.
+
+### Story 8.3 — Prompt Engineering & Response Quality
+*As a citizen user, I want natural, concise, context-aware responses in English or Hindi—without repetitive statutory boilerplate—that politely ask brief clarifying questions when needed while remaining strictly grounded.*  
+*(Spec: [`story_8_3_prompt_engineering_and_response_quality.md`](epic_8_conversational_intelligence_and_response_quality/story_8_3_prompt_engineering_and_response_quality.md))*
+- **Tasks:**
+  - [ ] T8.3.1: Add optional untrusted `<conversation_history>` block and explicit rule that history is never authoritative legal evidence.
+  - [ ] T8.3.2: Refine system instructions to preserve numbered procedural steps while avoiding repetitive boilerplate on narrow follow-ups and improving natural EN/HI readability.
+  - [ ] T8.3.3: Add safe, optional clarifying-question guidance (max 1–2 brief non-PII questions when genuinely helpful) without weakening `"not found"` refusals or current-passage numeric grounding.
+
+### Story 8.4 — Citation & Disclaimer Refinement
+*As a citizen user verifying answers against official texts, I want relevant, cleanly deduplicated citations with unambiguous document dates and one consistent mandatory legal disclaimer across every response path.*  
+*(Spec: [`story_8_4_citation_and_disclaimer_refinement.md`](epic_8_conversational_intelligence_and_response_quality/story_8_4_citation_and_disclaimer_refinement.md))*
+- **Tasks:**
+  - [ ] T8.4.1: Filter citations deterministically by answer-reference relevance (with top-chunk fallback), merge multi-page duplicates of the same section, and preserve exact passage-to-citation alignment.
+  - [ ] T8.4.2: Carry optional `act_year` on `CitationInfo` and clearly distinguish Act/Rule year from source PDF snapshot date (`document_date`) across prompts and UI.
+  - [ ] T8.4.3: Harden Markdown-aware disclaimer stripping/deduplication so `MANDATORY_DISCLAIMER` (plus `HINDI_DISCLAIMER_NOTE` in `hi` mode) appears cleanly exactly once on every response, refusal, warning, and safe error path.
+
+### Story 8.5 — Evaluation & Regression Testing
+*As a QA/research team, I want a compact multi-turn evaluation and regression suite proving Epic 8 improves contextual retrieval and response quality with zero regressions in grounding, bilingual accuracy, citations, or safety guardrails.*  
+*(Spec: [`story_8_5_evaluation_and_regression_testing.md`](epic_8_conversational_intelligence_and_response_quality/story_8_5_evaluation_and_regression_testing.md))*
+- **Tasks:**
+  - [ ] T8.5.1: Author and Atlas-verify `data/evaluation/multiturn_eval_scenarios.json` (EN/HI chains, topic switch, ambiguity, out-of-scope, poisoned-history, dispute-outcome, stale-number check).
+  - [ ] T8.5.2: Implement offline regression suite `tests/test_multiturn_regression.py`.
+  - [ ] T8.5.3: Run live contextual comparison (raw vs. rewritten Hit@3/MRR, rewrite skip rate, grounding/refusal/disclaimer audits) and full offline `unittest discover -s tests -v`.
