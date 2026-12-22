@@ -1,7 +1,7 @@
 # Story 4.1: MongoDB Atlas Vector Search Index Setup
 
 **Epic:** Epic 4 — Retrieval & MongoDB Atlas Vector Search  
-**Status:** Planned (Pending Review)
+**Status:** In Progress — Definition Documented (Live Atlas Index Creation & `READY` Verification Pending)
 
 ---
 
@@ -92,3 +92,44 @@ In MongoDB Atlas UI (*Atlas Search → Create Search Index → Atlas Vector Sear
 ## Verification
 - Confirm in MongoDB Atlas UI (or via `collection.list_search_indexes()` in PyMongo) that `document_chunks_vector_index` is listed with `status: "READY"` and matching `definition`.
 - Confirm a sample `$vectorSearch` aggregation query returns non-empty results with `vectorSearchScore` values (no dimension-mismatch or missing-index errors).
+
+### Quick PyMongo Creation / Verification Snippet
+> Requires `.env` with `MONGODB_URI` configured and live access to MongoDB Atlas.
+
+```python
+import json
+from pathlib import Path
+from pymongo.operations import SearchIndexModel
+from src.database.mongodb_client import close_mongo_client, get_document_chunks_collection
+
+definition = json.loads(Path("docs/atlas_vector_search_index.json").read_text(encoding="utf-8"))
+col = get_document_chunks_collection()
+
+# Create index (run once; skip if already created via Atlas UI):
+col.create_search_index(
+    SearchIndexModel(
+        definition=definition,
+        name="document_chunks_vector_index",
+        type="vectorSearch",
+    )
+)
+
+# Verify status and definition:
+for idx in col.list_search_indexes():
+    print(idx.get("name"), idx.get("status"), idx.get("latestDefinition"))
+
+close_mongo_client()
+```
+
+### Verification Log
+- **Index Definition File:** [`docs/atlas_vector_search_index.json`](../../atlas_vector_search_index.json) (matches Atlas UI JSON Editor / PyMongo `SearchIndexModel.definition` format: `{ "fields": [...] }`).
+- **Database / Collection:** `citizen_rights_guide.document_chunks`
+- **Index Name:** `document_chunks_vector_index`
+- **Index Type:** `vectorSearch`
+- **Locked Embedding Model:** `voyage-4` *(confirmed in Story 3.5 on `main` commit `33932d1`)*
+- **Confirmed `numDimensions`:** `1024`
+- **Similarity Metric:** `cosine`
+  - **Score Scale Note (for Story 4.2):** MongoDB Atlas Vector Search normalizes `cosine` similarity scores to **`[0, 1]`** using `(1 + cos(a, b)) / 2`, whereas raw `numpy`/`scikit-learn` cosine similarity lies in `[-1, 1]`. Calibrate Story 4.2's pre-LLM similarity threshold against Atlas's `[0, 1]` scale.
+- **Filter Fields:** `language`, `chunking_strategy`, `document_id`
+- **Cluster `READY` Timestamp:** *Pending — `.env` (`MONGODB_URI`) is not present in this environment, so live Atlas index creation and `$vectorSearch` smoke check have not been executed yet.*
+- **Branch Note:** Implemented on `retrieval-vector-search/khushi` (branched from `4766b4c`, before `main` commits for Epics 2–3). Merge or rebase with `main` before running live Story 4.2 queries against `document_chunks`.
